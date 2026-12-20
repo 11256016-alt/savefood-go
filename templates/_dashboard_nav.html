@@ -1,0 +1,15 @@
+{% macro store_tabs(store) %}
+<nav class="dashboard-tabs" aria-label="店家後台導覽">
+  <a href="{{ url_for('store.dashboard') }}" {% if request.endpoint == 'store.dashboard' %}aria-current="page"{% endif %}>總覽</a>
+  <a href="{{ url_for('store.products') }}" {% if request.endpoint in ['store.products', 'store.edit'] %}aria-current="page"{% endif %}>商品管理</a>
+  {% if store.approval_status == 'approved' %}<a href="{{ url_for('store.create') }}" {% if request.endpoint == 'store.create' %}aria-current="page"{% endif %}>新增商品</a>{% else %}<span class="tab-disabled" title="審核通過後開放新增商品">新增商品</span>{% endif %}
+</nav>
+{% endmacro %}
+
+{% macro admin_tabs() %}
+<nav class="dashboard-tabs" aria-label="管理員後台導覽">
+  <a href="{{ url_for('admin.index') }}" {% if request.endpoint == 'admin.index' %}aria-current="page"{% endif %}>管理總覽</a>
+  <a href="{{ url_for('admin.stores') }}" {% if request.endpoint == 'admin.stores' %}aria-current="page"{% endif %}>店家審核</a>
+  <a href="{{ url_for('admin.products') }}" {% if request.endpoint == 'admin.products' %}aria-current="page"{% endif %}>商品管理</a>
+</nav>
+{% endmacro %}

@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% from '_components.html' import cards, pagination as pages with context %}
+{% block title %}探索商品{% endblock %}
+{% block content %}<div class="wrap page">
+  <span class="kicker">DISCOVER GOOD FOOD</span><h1>探索好食</h1><p class="page-intro">找到一份剛剛好的美味，為生活也為地球加分。</p>
+  <form class="filters" method="get">
+    <div><label for="q">商品名稱</label><input id="q" name="q" value="{{ request.args.get('q', '') }}" placeholder="搜尋商品"></div>
+    <div><label for="category">食品分類</label><select id="category" name="category"><option value="">全部分類</option>{% for c in categories %}<option value="{{ c.id }}" {% if request.args.get('category') == c.id|string %}selected{% endif %}>{{ c.category_name }}</option>{% endfor %}</select></div>
+    <div><label for="area-filter">地區</label><input id="area-filter" name="area" value="{{ request.args.get('area', '') }}" placeholder="縣市或區域"></div>
+    <div><label for="type">店家類型</label><select id="type" name="type"><option value="">全部店家</option>{% for t in store_types %}<option value="{{ t }}" {% if request.args.get('type') == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+    <div><label for="sort">排序</label><select id="sort" name="sort"><option value="">最新上架</option><option value="deal" {% if request.args.get('sort') == 'deal' %}selected{% endif %}>優惠優先</option></select></div>
+    <button class="button" type="submit">搜尋商品 →</button>
+  </form>
+  <div class="results-heading"><h2>好食清單</h2><span>共 {{ pagination.total }} 項商品</span></div>
+  {{ cards(products) }}
+  {{ pages(pagination) }}
+</div>{% endblock %}

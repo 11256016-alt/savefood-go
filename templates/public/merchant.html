@@ -1,0 +1,3 @@
+{% extends 'base.html' %}
+{% block title %}店家入口{% endblock %}
+{% block content %}<div class="wrap page"><div class="merchant-card"><div class="merchant-icon">✿</div><span class="kicker">LET'S SAVE FOOD TOGETHER</span><h1>一起成為惜食夥伴</h1><p>讓每一份美味被更多人看見。店家登入後即可管理商品與庫存。</p><div class="merchant-actions"><a class="button" href="{{ url_for('auth.login') }}">店家／管理員登入 →</a><a class="button-outline" href="{{ url_for('auth.register') }}">申請成為店家 ↗</a></div></div></div>{% endblock %}

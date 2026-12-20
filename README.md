@@ -1,0 +1,152 @@
+# 惜食 GO / SaveFood GO
+
+多店家即期食品資訊平台 MVP。消費者無須登入即可查詢商品；店家註冊後須經管理員審核。**庫存由店家手動更新，並非即時 POS 庫存，實際供應以現場為準。**
+
+## SQLite 本機示範版：立即啟動
+
+本機示範資料庫位於 `instance/demo.sqlite3`，不會提交至 Git；啟動不需要 MySQL 或 `.env`。若資料庫尚不存在，請先依「在另一個空白環境首次建立 SQLite 示範資料」操作。在 VS Code 開啟專案根目錄，於 PowerShell 執行：
+
+```powershell
+.\.venv\Scripts\python.exe demo.py
+```
+
+瀏覽 <http://127.0.0.1:5087/>。請保持終端機開啟；按 `Ctrl+C` 停止。若該埠已被示範網站使用，直接開啟網址即可，不需再啟動一份。網站僅供本機操作，重啟後先前登入狀態會失效，資料庫及商品圖片不會因此清除。
+
+**本機示範帳號**由建立資料時自行設定密碼；示範店家 Email 見下方「建立帳號與示範資料」，管理員 Email 則在建立時輸入。帳號與狀態會隨本機資料的後續操作而變動。示範資料僅供本機測試，請勿使用真實個資，亦不可對外開放此示範伺服器。
+
+### 示範操作流程
+
+1. **消費者**：不需登入，在首頁搜尋「奶油可頌」，或至「探索商品」選擇分類、地區、店家類型及優惠排序。點選商品查看店家、庫存與期限；「附近店家」可依地址文字搜尋店家，卡片顯示地址中可辨識的縣市、區域及在售商品數（未下架、未截止、未過期且有庫存），點選可查看完整資訊及在售商品。列表每頁最多顯示 8 筆，可使用上一頁／下一頁。
+2. **管理員審核**：以管理員帳號登入，切換至「店家審核」，找到「待審核示範店」並點選「通過」或「拒絕」。通過後該店才能上架商品；操作會真的改變示範資料。「管理總覽」與「商品管理」分別查看統計及管理平台商品。
+3. **店家新增商品**：登出並以已通過的店家帳號登入，切換至「新增商品」，填寫資料、上傳 JPEG／PNG／WebP（最大 5 MB），設定未來的最後販售時間及有效期限，再儲存。
+4. **店家修改庫存**：在商品管理點「編輯」，修改價格或數量並儲存；也可點「一鍵售完」。消費者重新整理商品頁後可看到更新。
+5. **店家設定與權限**：店家可從上方導覽列進入「店家設定」，修改自己的名稱、聯絡資料、地址及營業時間；審核通過後也可使用「查看商店」檢視自己的公開頁面。店家只能編輯自己的商品；管理員可查看所有店家與商品並下架商品。
+
+示範商品超過最後販售時間後會自動從公開頁面消失；可登入店家後台編輯為新的未來時間。圖片和店家均為虛擬資料，庫存不代表實際供應。
+
+### 在另一個空白環境首次建立 SQLite 示範資料
+
+只有當 `instance/demo.sqlite3` **不存在**，且確定要建立新示範資料時，才執行以下命令；不會自動搬移任何現有資料。先依下方安裝段落建立虛擬環境並安裝套件，然後：
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app demo:create_demo_app init-db
+.\.venv\Scripts\python.exe -m flask --app demo:create_demo_app seed-demo
+.\.venv\Scripts\python.exe -m flask --app demo:create_demo_app create-admin
+.\.venv\Scripts\python.exe demo.py
+```
+
+依命令提示自行設定店家及管理員密碼。這些命令只針對 SQLite 示範資料庫；既有 Email 不會被覆蓋。請勿在已有資料庫上重新初始化或覆寫資料檔。資料庫與上傳圖片均需自行備份。
+
+## 專案結構
+
+```text
+savefood-go/
+├── app.py                 Flask application factory
+├── demo.py                本機 SQLite 示範版啟動入口
+├── config.py              環境變數設定
+├── models.py              SQLAlchemy 模型與約束
+├── forms.py               CSRF、欄位與商業規則驗證
+├── commands.py            初始化、管理員與示範資料命令
+├── routes/                公開頁面、登入、店家、管理員路由
+├── templates/             繁體中文頁面
+├── static/css/            響應式樣式
+├── static/images/         虛擬示範插圖
+├── static/uploads/        店家上傳圖片（不納入版本控制）
+├── tests/                 核心流程測試
+├── requirements.txt
+└── .env.example
+```
+
+## 完整環境需求與安裝（Windows PowerShell）
+
+- Python 3.12 或 3.13。
+- SQLite 示範版不需要 MySQL。若要使用下方 MySQL 設定，則需 MySQL 8.0.16 以上（須支援並啟用 `CHECK` 約束）、已啟動的服務與建立資料庫的權限。
+- 以下命令均在專案根目錄執行。不要將 `.env` 或真實密碼提交至版本控制。
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+將最後一行產生的隨機字串填入 `.env` 的 `SECRET_KEY`。如果 PowerShell 不允許啟動腳本，可直接用 `.\.venv\Scripts\python.exe` 執行 Python，並以 `.\.venv\Scripts\python.exe -m flask` 代替下方的 `flask`。
+
+## MySQL 設定
+
+以具管理權限的 MySQL 帳號登入，建立專用資料庫與帳號；將下列佔位文字替換為自行產生的密碼。這些是 MySQL 提示字元中的 SQL，不是 PowerShell 命令：
+
+```sql
+CREATE DATABASE savefood CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'savefood'@'localhost' IDENTIFIED BY '請自行設定強密碼';
+GRANT ALL PRIVILEGES ON savefood.* TO 'savefood'@'localhost';
+```
+
+依 MySQL 部署方式設定 host 和權限；上例假設本機 MySQL。編輯 `.env`：
+
+```dotenv
+SECRET_KEY=貼上自己的長隨機字串
+DATABASE_URL=mysql+pymysql://savefood:網址編碼後的密碼@127.0.0.1:3306/savefood?charset=utf8mb4
+SESSION_COOKIE_SECURE=false
+```
+
+密碼等連線資訊若含 `@`、`:`、`/`、`%` 等特殊字元，須先做 URL percent-encoding。帳號也需要時同樣處理。正式 HTTPS 部署請設 `SESSION_COOKIE_SECURE=true`。
+
+```powershell
+flask --app app:create_app init-db
+```
+
+此命令會連接設定的 MySQL、建立尚不存在的資料表並加入基本分類；若連線、權限或資料表建立失敗，會顯示錯誤。`create_all` 不會升級既有資料表，日後修改結構需另行規劃 migration。
+
+## 建立帳號與示範資料
+
+```powershell
+flask --app app:create_app create-admin
+flask --app app:create_app seed-demo
+```
+
+依提示輸入管理員 Email 與密碼（至少 10 字元），以及自行設定的示範店家密碼。密碼不會以明文寫入程式。示範帳號：
+
+| 店家 | Email | 初始狀態 |
+|---|---|---|
+| 暖心麵包坊 | `bakery@example.com` | 通過 |
+| 好食便當 | `bento@example.com` | 通過 |
+| 甜甜時光 | `dessert@example.com` | 通過 |
+| 待審核示範店 | `pending@example.com` | 待審核 |
+
+這些店家、地址、電話、商品與圖片均為**虛構示範**，請勿前往購買。所有示範店家使用 `seed-demo` 時輸入的密碼；管理員使用自己建立的帳號密碼。示範商品以執行時間起算，最後販售時間為兩天後，有效期限為三天後。重複執行會略過已存在帳號，不會覆蓋密碼或重設商品／期限；可由店家手動調整。
+
+示範店家 Email 僅供本地展示；不要在正式服務載入示範資料。管理員帳號沒有網頁註冊入口，角色與店家帳號分離。
+
+## 啟動
+
+```powershell
+flask --app app:create_app run
+```
+
+瀏覽 `http://127.0.0.1:5000`。Flask 內建伺服器僅供開發測試。上線前需使用正式 WSGI 伺服器、HTTPS、保護 MySQL、妥善備份資料庫及上傳圖片，並依部署環境設定登入防暴力嘗試、監控與資源限制。
+
+## 資料設計與規則
+
+- `users`：主鍵 `id`、唯一 `email`、密碼雜湊、角色（`store` / `admin`）、建立時間。消費者匿名瀏覽，不建立帳號。
+- `stores`：主鍵 `id`，`user_id` 為唯一外鍵，與店家使用者一對一；包含名稱、聯絡人、電話、類型、地址、營業時間及審核狀態（`pending` / `approved` / `rejected`）。
+- `categories`：主鍵 `id`，分類名稱唯一。
+- `products`：主鍵 `id`，`store_id` 和 `category_id` 分別參照店家及分類；價格使用 `DECIMAL(10,2)`；數量、描述、圖片、時間與狀態均為必要欄位。資料庫 `CHECK` 要求數量非負、原價大於零、優惠價介於零與原價之間、最後販售時間不晚於有效期限。表單另驗證上架時最後販售時間必須晚於現在、價格最多兩位小數。
+- 商品 `status` 為 `active`、店家下架 `inactive` 或管理員下架 `removed`；售完由 `stock = 0` 推導，不額外儲存以避免狀態與庫存矛盾。管理員下架後店家無法自行恢復。
+- 公開頁面只顯示已審核店家、狀態為 `active`、尚未超過最後販售時間與有效期限的商品；售完商品仍顯示售完。修改庫存時更新 `stock_updated_at`。
+- 資料庫日期時間均以**臺灣時間 Asia/Taipei** 的無時區時間儲存和顯示；執行主機需要可用的時區資料（Windows 由 `tzdata` 套件提供）。
+- 圖片只接受 JPEG、PNG、WebP，請求最大 5 MB；驗證圖片內容與尺寸後重新編碼為 PNG，以隨機檔名儲存，避免執行上傳內容。
+- 「附近」目前依使用者輸入的地區文字比對地址，**不使用定位或距離排序**。
+
+## 測試
+
+```powershell
+python -m pytest -q
+```
+
+測試使用獨立的 SQLite 記憶體資料庫，不會連接或修改 `.env` 中的 MySQL。涵蓋註冊／登入、審核、角色與店家隔離、搜尋、商品上架、庫存與售完、過期、管理員下架、CSRF、欄位及圖片驗證、示範帳號。SQLite 測試通過不代表 MySQL 連線、MySQL 特有約束或正式部署已驗證；需在自己的 MySQL 環境執行初始化並手動驗收。
+
+## 第一階段範圍與限制
+
+不含付款、購物車、預留、取貨編號、配送、聊天、AI 推薦或 POS 整合。亦尚未提供密碼重設、信箱驗證、登入限流、資料庫 migration、自動刪除替換的舊圖片及地理定位；正式上線前應評估這些營運與安全需求。示範資料到期後不會自動展延。

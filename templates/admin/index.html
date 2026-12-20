@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% from '_dashboard_nav.html' import admin_tabs %}
+{% block title %}管理總覽{% endblock %}
+{% block content %}<div class="wrap page"><span class="kicker">ADMIN DASHBOARD</span><h1>平台管理</h1><p class="page-intro">審核店家申請，維護平台商品資訊。</p>{{ admin_tabs() }}
+<div class="stats"><div><span>店家總數</span><strong>{{ counts.stores }}</strong></div><div><span>待審核</span><strong>{{ counts.pending }}</strong></div><div><span>商品總數</span><strong>{{ counts.products }}</strong></div></div>
+<div class="quick-actions"><a class="button" href="{{ url_for('admin.stores') }}">店家審核 →</a><a class="button-outline" href="{{ url_for('admin.products') }}">管理商品 ↗</a></div>
+</div>{% endblock %}

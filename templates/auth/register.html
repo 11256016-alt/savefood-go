@@ -1,0 +1,4 @@
+{% extends 'base.html' %}
+{% from '_components.html' import field %}
+{% block title %}店家加入{% endblock %}
+{% block content %}<div class="wrap page"><div class="form-card"><span class="kicker">LET'S SAVE FOOD TOGETHER</span><h1>成為惜食夥伴</h1><p>填寫資料後，我們會進行店家審核。通過後即可上架商品。</p><form method="post" novalidate>{{ form.hidden_tag() }}<div class="form-grid">{{ field(form.store_name) }}{{ field(form.contact_name) }}{{ field(form.email) }}{{ field(form.phone) }}{{ field(form.store_type) }}{{ field(form.business_hours, '例如：週一至週五 09:00–18:00') }}<div class="span-two">{{ field(form.address) }}</div>{{ field(form.password, '至少 10 個字元') }}{{ field(form.confirm) }}</div>{{ form.submit(class='button full') }}</form><p class="form-foot">已經有帳號？ <a href="{{ url_for('auth.login') }}">登入 ↗</a></p></div></div>{% endblock %}

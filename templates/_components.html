@@ -1,0 +1,22 @@
+{% macro cards(products) %}
+<div class="product-grid">
+{% for p in products %}
+<a class="product-card" href="{{ url_for('public.product', product_id=p.id) }}">
+  <div class="card-image"><img src="{{ url_for('static', filename=p.image_path) }}" alt="{{ p.product_name }}"><span class="image-badge">{{ p.category.category_name }}</span>{% if p.stock == 0 %}<span class="sold-badge">已售完</span>{% endif %}</div>
+  <div class="card-body"><div class="card-store"><span>⌂</span> {{ p.store.store_name }}</div><h3>{{ p.product_name }}</h3><div class="card-price"><strong>NT$ {{ p.discount_price }}</strong><del>NT$ {{ p.original_price }}</del></div><div class="card-bottom"><span class="{{ 'stock-out' if p.stock == 0 else 'stock' }}">{{ p.display_status }} · 剩餘 {{ p.stock }} 份</span><span class="arrow">↗</span></div></div>
+</a>
+{% else %}<div class="empty">目前沒有符合條件的商品，換個條件看看吧！</div>{% endfor %}
+</div>
+{% endmacro %}
+
+{% macro pagination(pager) %}
+{% if pager.pages > 1 %}<nav class="pagination" aria-label="分頁">
+  {% if pager.has_prev %}<a href="{{ page_url(pager.prev_num) }}">← 上一頁</a>{% endif %}
+  <span>第 {{ pager.page }} / {{ pager.pages }} 頁</span>
+  {% if pager.has_next %}<a href="{{ page_url(pager.next_num) }}">下一頁 →</a>{% endif %}
+</nav>{% endif %}
+{% endmacro %}
+
+{% macro field(field, placeholder='') %}
+<div class="field">{{ field.label }}{% if placeholder %}{{ field(placeholder=placeholder) }}{% else %}{{ field() }}{% endif %}{% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</div>
+{% endmacro %}

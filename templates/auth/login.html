@@ -1,0 +1,4 @@
+{% extends 'base.html' %}
+{% from '_components.html' import field %}
+{% block title %}登入{% endblock %}
+{% block content %}<div class="wrap page"><div class="form-card narrow"><span class="kicker">WELCOME BACK</span><h1>歡迎回來</h1><p>店家與管理員請從這裡登入。</p><form method="post" novalidate>{{ form.hidden_tag() }}{{ field(form.email, '請輸入 Email') }}{{ field(form.password, '請輸入密碼') }}{{ form.submit(class='button full') }}</form><p class="form-foot">還沒有店家帳號？ <a href="{{ url_for('auth.register') }}">立即申請加入 ↗</a></p></div></div>{% endblock %}

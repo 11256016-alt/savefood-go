@@ -1,0 +1,4 @@
+{% extends 'base.html' %}
+{% from '_components.html' import cards, pagination as pages with context %}
+{% block title %}{{ store.store_name }}{% endblock %}
+{% block content %}<div class="wrap page"><a class="back-link" href="{{ url_for('public.stores') }}">← 返回附近店家</a><div class="store-profile"><span class="pill">{{ store.store_type }}</span><h1>{{ store.store_name }}</h1><p>地址：{{ store.address }}</p><p>聯絡電話：{{ store.phone }}</p><p>營業時間：{{ store.business_hours }}</p><a class="button store-map" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query={{ store.address|urlencode }}">查看地圖 ↗</a></div><div class="results-heading"><h2>店家目前販售的好食</h2><span>實際庫存以店家現場為準</span></div>{{ cards(products) }}{{ pages(pagination) }}</div>{% endblock %}

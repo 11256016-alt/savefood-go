@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="惜食 GO，讓即期食品被看見。">
+  <title>{% block title %}惜食 GO{% endblock %}｜SaveFood GO</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+{% if config.get('DEMO_MODE') %}<div class="demo-banner">SQLite 本機示範版｜店家及商品皆為虛擬資料，請勿輸入真實個資。</div>{% endif %}
+{% set brand_endpoint = 'admin.index' if g.user and g.user.role == 'admin' else 'store.dashboard' if g.user and g.user.role == 'store' else 'public.index' %}
+<header class="site-header">
+  <div class="wrap nav">
+    <a class="brand" href="{{ url_for(brand_endpoint) }}"><span class="brand-icon">✿</span><span>惜食 <b>GO</b><small> SAVEFOOD GO</small></span></a>
+    <nav class="site-nav" aria-label="主要導覽">
+      {% if g.user and g.user.role == 'store' %}
+        <a href="{{ url_for('store.dashboard') }}" {% if request.blueprint == 'store' and request.endpoint != 'store.settings' %}aria-current="page"{% endif %}>店家管理中心</a>
+        {% if g.user.store and g.user.store.approval_status == 'approved' %}
+          <a href="{{ url_for('public.store', store_id=g.user.store.id) }}" {% if request.endpoint == 'public.store' and request.view_args.store_id == g.user.store.id %}aria-current="page"{% endif %}>查看商店</a>
+        {% else %}
+          <span class="nav-disabled" aria-disabled="true" title="店家審核通過後開放查看公開商店">查看商店</span>
+        {% endif %}
+        <a href="{{ url_for('store.settings') }}" {% if request.endpoint == 'store.settings' %}aria-current="page"{% endif %}>店家設定</a>
+        <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="nav-link" type="submit">登出</button></form>
+      {% elif g.user and g.user.role == 'admin' %}
+        <a href="{{ url_for('admin.index') }}" {% if request.blueprint == 'admin' %}aria-current="page"{% endif %}>管理後台</a>
+        <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="nav-link" type="submit">登出</button></form>
+      {% else %}
+        <a href="{{ url_for('public.index') }}" {% if request.endpoint == 'public.index' %}aria-current="page"{% endif %}>首頁</a>
+        <a href="{{ url_for('public.products') }}" {% if request.endpoint in ['public.products', 'public.product'] %}aria-current="page"{% endif %}>探索商品</a>
+        <a href="{{ url_for('public.stores') }}" {% if request.endpoint in ['public.stores', 'public.store'] %}aria-current="page"{% endif %}>附近店家</a>
+        <a class="nav-cta" href="{{ url_for('auth.login') }}" {% if request.endpoint in ['public.merchant', 'auth.login', 'auth.register'] %}aria-current="page"{% endif %}>店家登入 <span>↗</span></a>
+      {% endif %}
+    </nav>
+  </div>
+</header>
+<main>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}<div class="wrap flash-wrap">{% for category, message in messages %}<div class="flash {{ category }}" role="alert">{{ message }}</div>{% endfor %}</div>{% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer><div class="wrap footer-inner"><div><a class="brand" href="{{ url_for(brand_endpoint) }}"><span class="brand-icon">✿</span><span>惜食 <b>GO</b></span></a><p>讓即期食品被看見，讓惜食變得更簡單。</p></div><div><strong>每一份好食，都值得被珍惜。</strong><p>實際供應與庫存以店家現場為準。</p></div><span>© SaveFood GO</span></div></footer>
+</body>
+</html>
