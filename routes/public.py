@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload
 
 from forms import STORE_TYPES
-from models import URGENT_WINDOW, Category, Product, Store, db, taipei_now
+from models import Category, Product, Store, db, taipei_now
 
 bp = Blueprint("public", __name__)
 
@@ -22,7 +22,6 @@ def public_products():
             .where(*public_product_conditions()))
 
 
-CATEGORY_ICONS = {"麵包烘焙": "🥐", "便當熟食": "🍱", "甜點": "🍰", "飲品": "🥤", "其他": "🧺"}
 SORTS = {"": "最新上架", "deal": "優惠優先", "price": "價格由低到高", "ending": "即將截止"}
 
 
@@ -43,20 +42,7 @@ def store_area(address):
 @bp.get("/")
 def index():
     latest = db.session.scalars(public_products().order_by(Product.created_at.desc(), Product.id.desc()).limit(4)).all()
-    now = taipei_now()
-    ending = db.session.scalars(
-        public_products().where(Product.stock > 0, Product.sale_end_datetime <= now + URGENT_WINDOW)
-        .order_by(Product.sale_end_datetime.asc(), Product.id.desc()).limit(4)).all()
-    counts = dict(db.session.execute(
-        select(Product.category_id, func.count(Product.id)).join(Store)
-        .where(*public_product_conditions(), Product.stock > 0).group_by(Product.category_id)).all())
-    categories = db.session.scalars(select(Category).order_by(Category.id)).all()
-    totals = {
-        "stores": db.session.scalar(select(func.count(Store.id)).where(Store.approval_status == "approved")),
-        "products": sum(counts.values()),
-    }
-    return render_template("public/index.html", latest=latest, ending=ending, categories=categories,
-                           category_counts=counts, totals=totals, category_icons=CATEGORY_ICONS)
+    return render_template("public/index.html", latest=latest)
 
 
 @bp.get("/products")
@@ -128,10 +114,7 @@ def product(product_id):
     item = db.session.scalar(public_products().where(Product.id == product_id))
     if not item:
         abort(404)
-    others = db.session.scalars(
-        public_products().where(Product.store_id == item.store_id, Product.id != item.id, Product.stock > 0)
-        .order_by(Product.created_at.desc(), Product.id.desc()).limit(4)).all()
-    return render_template("public/product.html", product=item, others=others)
+    return render_template("public/product.html", product=item)
 
 
 @bp.get("/stores/<int:store_id>")

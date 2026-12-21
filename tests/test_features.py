@@ -97,23 +97,16 @@ def test_product_filters_and_sorts(client, app):
     assert "功能測試店" in client.get("/products?q=功能測試").get_data(as_text=True)
 
 
-def test_home_shows_categories_and_ending_soon(client, app):
+def test_public_pages_keep_original_layout(client, app):
     with app.app_context():
         store = make_store()
-        add_product(store, "快賣完麵包", hours=1)
+        first = add_product(store, "快賣完麵包", hours=1)
         add_product(store, "明天麵包", hours=40)
-    html = client.get("/").get_data(as_text=True)
-    assert "依分類找好食" in html and "即將截止，把握最後機會" in html and "申請成為店家" in html
-    assert "即將截止</span>" in html
-
-
-def test_product_detail_has_countdown_and_same_store_items(client, app):
-    with app.app_context():
-        store = make_store()
-        first = add_product(store, "主商品")
-        add_product(store, "同店另一件")
-    html = client.get(f"/products/{first}").get_data(as_text=True)
-    assert "還剩" in html and "同店另一件" in html and "tel:02-1111-2222" in html
+    home = client.get("/").get_data(as_text=True)
+    assert home.count('class="product-card"') == 2
+    assert all(word not in home for word in ("依分類找好食", "即將截止", "申請成為店家"))
+    detail = client.get(f"/products/{first}").get_data(as_text=True)
+    assert "同一家店的其他好食" not in detail and "撥打電話" not in detail
 
 
 def test_store_stock_steps_delete_and_duplicate(client, app):
