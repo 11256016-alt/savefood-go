@@ -178,3 +178,4 @@ textarea{min-height:115px;resize:vertical}.filters .button{padding:12px 19px}
 .reject-form{display:flex;gap:6px;align-items:center}.reject-form input{width:210px;padding:8px 10px;font-size:12px}
 .reject-note{margin:6px 0 0!important;color:#ad5542!important}
 @media(max-width:560px){.reject-form{width:100%}.reject-form input{flex:1;width:auto}}
+@media(max-width:560px){.management-item>form{width:100%;margin:0}.management-item>form .button-outline{width:100%;padding:10px}}
