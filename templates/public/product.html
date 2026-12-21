@@ -1,10 +1,13 @@
 {% extends 'base.html' %}
+{% from '_components.html' import cards %}
 {% block title %}{{ product.product_name }}{% endblock %}
 {% block content %}<div class="wrap page"><a class="back-link" href="{{ url_for('public.products') }}">← 返回商品列表</a>
-<div class="detail-grid"><div class="detail-image"><img src="{{ url_for('static', filename=product.image_path) }}" alt="{{ product.product_name }}"></div><div class="detail-copy">
-  <span class="pill">{{ product.category.category_name }}</span><h1>{{ product.product_name }}</h1><a class="store-link" href="{{ url_for('public.store', store_id=product.store.id) }}">⌂ {{ product.store.store_name }} ↗</a>
-  <p>{{ product.description }}</p><div class="detail-price"><strong>NT$ {{ product.discount_price }}</strong> <del>NT$ {{ product.original_price }}</del> <span>省 {{ product.discount_percent }}%</span></div>
-  <div class="stock-box"><strong>{{ product.display_status }} · 剩餘 {{ product.stock }} 份</strong><small>庫存更新：{{ product.stock_updated_at.strftime('%Y/%m/%d %H:%M') }}</small><small>實際庫存以店家現場為準，非即時 POS 庫存。</small></div>
+<div class="detail-grid"><div class="detail-image"><img src="{{ image_url(product) }}" alt="{{ product.product_name }}"></div><div class="detail-copy">
+  <span class="pill">{{ product.category.category_name }}</span>{% if product.is_urgent and product.stock > 0 %} <span class="pill pill-hot">即將截止</span>{% endif %}<h1>{{ product.product_name }}</h1><a class="store-link" href="{{ url_for('public.store', store_id=product.store.id) }}">⌂ {{ product.store.store_name }} ↗</a>
+  <p>{{ product.description }}</p><div class="detail-price"><strong>NT$ {{ product.discount_price }}</strong> <del>NT$ {{ product.original_price }}</del> <span>省 {{ product.discount_percent }}%（約 NT$ {{ product.savings }}）</span></div>
+  <div class="stock-box"><strong>{{ product.display_status }} · 剩餘 {{ product.stock }} 份</strong><small class="countdown-line">{{ product.countdown }}</small><small>庫存更新：{{ product.stock_updated_at.strftime('%Y/%m/%d %H:%M') }}</small><small>實際庫存以店家現場為準，非即時 POS 庫存。</small></div>
   <dl class="detail-list"><div><dt>有效期限</dt><dd>{{ product.expiration_datetime.strftime('%Y/%m/%d %H:%M') }}</dd></div><div><dt>最後販售時間</dt><dd>{{ product.sale_end_datetime.strftime('%Y/%m/%d %H:%M') }}</dd></div><div><dt>店家地址</dt><dd>{{ product.store.address }}</dd></div><div><dt>營業時間</dt><dd>{{ product.store.business_hours }}</dd></div></dl>
-  <a class="button" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query={{ product.store.address|urlencode }}">查看地圖 ↗</a>
-</div></div></div>{% endblock %}
+  <div class="detail-actions"><a class="button" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query={{ product.store.address|urlencode }}">查看地圖 ↗</a><a class="button-outline" href="tel:{{ product.store.phone|replace(' ', '') }}">撥打電話</a></div>
+</div></div>
+{% if others %}<section class="section"><div class="section-heading"><div><span class="kicker">MORE FROM THIS STORE</span><h2>同一家店的其他好食</h2></div><a class="text-link" href="{{ url_for('public.store', store_id=product.store.id) }}">查看店家 ↗</a></div>{{ cards(others) }}</section>{% endif %}
+</div>{% endblock %}

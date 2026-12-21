@@ -14,3 +14,5 @@ class Config:
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "").lower() == "true"
     WTF_CSRF_TIME_LIMIT = 3600
+    TRUST_PROXY = os.environ.get("TRUST_PROXY", "").lower() == "true"
+    DEMO_MODE = os.environ.get("DEMO_MODE", "").lower() == "true"

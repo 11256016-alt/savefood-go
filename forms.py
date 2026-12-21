@@ -36,6 +36,13 @@ class RegisterForm(LoginForm):
     submit = SubmitField("送出註冊")
 
 
+class PasswordChangeForm(FlaskForm):
+    current_password = PasswordField("目前密碼", validators=[DataRequired(), Length(max=128)])
+    new_password = PasswordField("新密碼", validators=[DataRequired(), Length(min=10, max=128, message="密碼長度須為 10 至 128 字元")])
+    confirm = PasswordField("確認新密碼", validators=[DataRequired(), EqualTo("new_password", message="兩次密碼不一致")])
+    submit = SubmitField("更新密碼")
+
+
 class StoreSettingsForm(FlaskForm):
     store_name = StringField("店家名稱", validators=[DataRequired(), Length(max=100)])
     contact_name = StringField("聯絡人", validators=[DataRequired(), Length(max=100)])

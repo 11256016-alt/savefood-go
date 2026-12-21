@@ -1,18 +1,15 @@
-import uuid
-import warnings
-from pathlib import Path
+from datetime import timedelta
 
-from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, url_for
-from PIL import Image, UnidentifiedImageError
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from sqlalchemy import select
 from wtforms.fields.choices import SelectChoice
 
+from images import delete_image_if_unused, save_image
 from forms import ActionForm, ProductForm, StoreSettingsForm
-from models import Category, Product, db, taipei_now
+from models import Category, Product, db, product_status_conditions, taipei_now
 from routes.auth import role_required
 
 bp = Blueprint("store", __name__, url_prefix="/store")
-Image.MAX_IMAGE_PIXELS = 16_000_000
 
 
 def approved_store():
@@ -29,25 +26,6 @@ def owned_product(product_id):
     return product
 
 
-def save_image(file):
-    try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(file.stream) as image:
-                if image.format not in {"JPEG", "PNG", "WEBP"}:
-                    raise ValueError("圖片內容格式不受支援。")
-                image.load()
-                image.thumbnail((2000, 2000))
-                image = image.convert("RGBA" if "A" in image.getbands() else "RGB")
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
-        raise ValueError("圖片無效、損毀或尺寸過大。") from exc
-    filename = f"{uuid.uuid4().hex}.png"
-    folder = Path(current_app.static_folder) / "uploads"
-    folder.mkdir(parents=True, exist_ok=True)
-    image.save(folder / filename, "PNG", optimize=True)
-    return f"uploads/{filename}"
-
-
 @bp.get("/")
 @role_required("store")
 def dashboard():
@@ -55,11 +33,20 @@ def dashboard():
     if not store:
         abort(403)
     products = db.session.scalars(select(Product).where(Product.store_id == store.id)
-                                  .order_by(Product.created_at.desc())).all()
+                                  .order_by(Product.sale_end_datetime.asc())).all()
     counts = {"total": len(products),
               "selling": sum(p.display_status == "販售中" for p in products),
-              "sold_out": sum(p.display_status == "售完" for p in products)}
-    return render_template("store/dashboard.html", store=store, counts=counts)
+              "sold_out": sum(p.display_status == "售完" for p in products),
+              "expired": sum(p.status == "active" and p.is_expired for p in products)}
+    alerts = {
+        "urgent": [p for p in products if p.is_urgent],
+        "low": [p for p in products if p.is_low_stock and not p.is_urgent and not p.is_expired],
+        "expired": [p for p in products if p.status == "active" and p.is_expired],
+    }
+    return render_template("store/dashboard.html", store=store, counts=counts, alerts=alerts)
+
+
+STATUS_FILTERS = {"": "全部", "selling": "販售中", "soldout": "已售完", "expired": "已截止", "inactive": "已下架"}
 
 
 @bp.get("/products")
@@ -68,10 +55,17 @@ def products():
     store = g.user.store
     if not store:
         abort(403)
-    query = select(Product).where(Product.store_id == store.id).order_by(Product.created_at.desc(), Product.id.desc())
+    status = request.args.get("status", "")
+    if status not in STATUS_FILTERS:
+        status = ""
+    keyword = request.args.get("q", "").strip()[:100]
+    query = select(Product).where(Product.store_id == store.id, *product_status_conditions(status))
+    if keyword:
+        query = query.where(Product.product_name.contains(keyword, autoescape=True))
+    query = query.order_by(Product.created_at.desc(), Product.id.desc())
     pagination = db.paginate(query, per_page=8, error_out=False)
-    return render_template("store/products.html", store=store, products=pagination.items,
-                           pagination=pagination, action=ActionForm())
+    return render_template("store/products.html", store=store, products=pagination.items, pagination=pagination,
+                           action=ActionForm(), status=status, keyword=keyword, status_filters=STATUS_FILTERS)
 
 
 @bp.route("/settings", methods=["GET", "POST"])
@@ -84,8 +78,13 @@ def settings():
     if form.validate_on_submit():
         for name in ("store_name", "contact_name", "phone", "store_type", "address", "business_hours"):
             setattr(store, name, getattr(form, name).data.strip())
+        if store.approval_status == "rejected":
+            store.approval_status = "pending"
+            store.rejection_reason = None
+            flash("店家資料已更新並重新送審，審核通過後即可上架商品。", "success")
+        else:
+            flash("店家資料已更新。", "success")
         db.session.commit()
-        flash("店家資料已更新。", "success")
         return redirect(url_for("store.settings"))
     return render_template("store/settings.html", form=form, store=store)
 
@@ -95,6 +94,14 @@ def settings():
 def create():
     store = approved_store()
     return product_form(store)
+
+
+@bp.route("/products/<int:product_id>/duplicate", methods=["GET", "POST"])
+@role_required("store")
+def duplicate(product_id):
+    store = approved_store()
+    source = owned_product(product_id)
+    return product_form(store, source=source)
 
 
 @bp.route("/products/<int:product_id>/edit", methods=["GET", "POST"])
@@ -108,20 +115,31 @@ def edit(product_id):
     return product_form(g.user.store, product)
 
 
-def product_form(store, product=None):
-    form = ProductForm(obj=product)
+def default_times():
+    sale_end = (taipei_now() + timedelta(hours=4)).replace(second=0, microsecond=0)
+    return sale_end, sale_end + timedelta(days=1)
+
+
+def product_form(store, product=None, source=None):
+    form = ProductForm(obj=product or source)
     form.category_id.choices = [SelectChoice(str(c.id), c.category_name) for c in db.session.scalars(select(Category).order_by(Category.id)).all()]
+    if not product and request.method == "GET":
+        form.sale_end_datetime.data, form.expiration_datetime.data = default_times()
+        if source:
+            form.product_name.data = source.product_name
+    template = "store/product_form.html"
     if form.validate_on_submit():
-        if not product and not form.image.data:
+        if not product and not source and not form.image.data:
             form.image.errors.append("請上傳商品照片。")
         else:
-            image_path = product.image_path if product else None
+            fallback = product.image_path if product else source.image_path if source else None
+            image_path = fallback
             if form.image.data:
                 try:
                     image_path = save_image(form.image.data)
                 except ValueError as exc:
                     form.image.errors.append(str(exc))
-                    return render_template("store/product_form.html", form=form, product=product)
+                    return render_template(template, form=form, product=product, source=source)
             if not product:
                 product = Product(store_id=store.id, image_path=image_path)
                 db.session.add(product)
@@ -129,13 +147,16 @@ def product_form(store, product=None):
             for name in ("product_name", "category_id", "description", "original_price", "discount_price",
                          "stock", "expiration_datetime", "sale_end_datetime"):
                 setattr(product, name, getattr(form, name).data)
+            replaced = product.image_path if product.image_path != image_path else None
             product.image_path = image_path
             if previous_stock != product.stock:
                 product.stock_updated_at = taipei_now()
             db.session.commit()
+            if replaced:
+                delete_image_if_unused(replaced)
             flash("商品已儲存。", "success")
             return redirect(url_for("store.products"))
-    return render_template("store/product_form.html", form=form, product=product)
+    return render_template(template, form=form, product=product, source=source)
 
 
 @bp.post("/products/<int:product_id>/<action>")
@@ -150,6 +171,16 @@ def product_action(product_id, action):
     if action == "sold-out":
         product.stock = 0
         product.stock_updated_at = taipei_now()
+    elif action in ("stock-add", "stock-sub"):
+        product.stock = min(product.stock + 1, 9999) if action == "stock-add" else max(product.stock - 1, 0)
+        product.stock_updated_at = taipei_now()
+    elif action == "delete":
+        old_image = product.image_path
+        db.session.delete(product)
+        db.session.commit()
+        delete_image_if_unused(old_image)
+        flash("商品已刪除。", "success")
+        return redirect(url_for("store.products"))
     elif action == "unpublish":
         product.status = "inactive"
     elif action == "publish":

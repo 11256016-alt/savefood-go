@@ -5,6 +5,7 @@ import click
 from flask.cli import with_appcontext
 from sqlalchemy import select
 
+from images import prune_orphans
 from models import Category, Product, Store, User, db, taipei_now
 
 CATEGORIES = ["麵包烘焙", "便當熟食", "甜點", "飲品", "其他"]
@@ -20,6 +21,26 @@ def register_commands(app):
                 db.session.add(Category(category_name=name))
         db.session.commit()
         click.echo("資料表與基本分類已建立。")
+
+    @app.cli.command("upgrade-db")
+    @with_appcontext
+    def upgrade_db():
+        """Add columns introduced after the first release to an existing database."""
+        from sqlalchemy import inspect, text
+        db.create_all()
+        columns = {c["name"] for c in inspect(db.engine).get_columns("stores")}
+        if "rejection_reason" not in columns:
+            db.session.execute(text("ALTER TABLE stores ADD COLUMN rejection_reason VARCHAR(200)"))
+            db.session.commit()
+            click.echo("已新增 stores.rejection_reason 欄位。")
+        else:
+            click.echo("資料庫已是最新結構。")
+
+    @app.cli.command("prune-uploads")
+    @with_appcontext
+    def prune_uploads():
+        """Delete uploaded images that no product uses."""
+        click.echo(f"已清除 {prune_orphans()} 張未使用的圖片。")
 
     @app.cli.command("create-admin")
     @click.option("--email", prompt="管理員 Email")

@@ -163,7 +163,7 @@ def test_admin_takedown_and_rejection_hide_products(client, app):
         store_id, product_id = store.id, product.id
     login(client, "admin@example.com", "admin-password")
     csrf = token(client, "/admin/")
-    client.post(f"/admin/stores/{store_id}/reject", data={"csrf_token": csrf})
+    client.post(f"/admin/stores/{store_id}/reject", data={"csrf_token": csrf, "reason": "資料不完整"})
     assert client.get(f"/products/{product_id}").status_code == 404
     client.post(f"/admin/stores/{store_id}/approve", data={"csrf_token": csrf})
     assert client.get(f"/products/{product_id}").status_code == 200

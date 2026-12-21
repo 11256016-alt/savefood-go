@@ -5,6 +5,7 @@ WTForms>=3.3,<4
 PyMySQL>=1.1,<2
 Pillow>=11,<13
 python-dotenv>=1,<2
+waitress>=3,<4
 tzdata>=2025.1
 email-validator>=2,<3
 pytest>=8,<10

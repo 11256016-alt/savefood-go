@@ -3,4 +3,4 @@
 {% from '_dashboard_nav.html' import store_tabs %}
 {% block title %}店家設定{% endblock %}
 {% block content %}<div class="wrap page"><span class="kicker">STORE DASHBOARD</span><h1>店家設定</h1><p class="page-intro">維護店家的聯絡及營業資訊。</p>{{ store_tabs(store) }}
-<div class="form-card"><form method="post" novalidate>{{ form.hidden_tag() }}<div class="form-grid">{{ field(form.store_name) }}{{ field(form.contact_name) }}{{ field(form.phone) }}{{ field(form.store_type) }}<div class="span-two">{{ field(form.address) }}</div><div class="span-two">{{ field(form.business_hours) }}</div></div>{{ form.submit(class='button full') }}</form></div></div>{% endblock %}
+<div class="form-card"><form method="post" novalidate>{{ form.hidden_tag() }}<div class="form-grid">{{ field(form.store_name) }}{{ field(form.contact_name) }}{{ field(form.phone) }}{{ field(form.store_type) }}<div class="span-two">{{ field(form.address) }}</div><div class="span-two">{{ field(form.business_hours) }}</div></div>{{ form.submit(class='button full') }}</form><p class="form-foot"><a href="{{ url_for('auth.password') }}">修改登入密碼 ↗</a></p></div></div>{% endblock %}

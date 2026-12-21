@@ -2,8 +2,8 @@
 <div class="product-grid">
 {% for p in products %}
 <a class="product-card" href="{{ url_for('public.product', product_id=p.id) }}">
-  <div class="card-image"><img src="{{ url_for('static', filename=p.image_path) }}" alt="{{ p.product_name }}"><span class="image-badge">{{ p.category.category_name }}</span>{% if p.stock == 0 %}<span class="sold-badge">已售完</span>{% endif %}</div>
-  <div class="card-body"><div class="card-store"><span>⌂</span> {{ p.store.store_name }}</div><h3>{{ p.product_name }}</h3><div class="card-price"><strong>NT$ {{ p.discount_price }}</strong><del>NT$ {{ p.original_price }}</del></div><div class="card-bottom"><span class="{{ 'stock-out' if p.stock == 0 else 'stock' }}">{{ p.display_status }} · 剩餘 {{ p.stock }} 份</span><span class="arrow">↗</span></div></div>
+  <div class="card-image"><img src="{{ image_url(p, thumb=True) }}" alt="{{ p.product_name }}"><span class="image-badge">{{ p.category.category_name }}</span>{% if p.stock == 0 %}<span class="sold-badge">已售完</span>{% elif p.is_urgent %}<span class="urgent-badge">即將截止</span>{% endif %}</div>
+  <div class="card-body"><div class="card-store"><span>⌂</span> {{ p.store.store_name }}</div><h3>{{ p.product_name }}</h3><div class="card-price"><strong>NT$ {{ p.discount_price }}</strong><del>NT$ {{ p.original_price }}</del>{% if p.discount_percent > 0 %}<span class="off">省 {{ p.discount_percent }}%</span>{% endif %}</div><div class="card-bottom"><span class="{{ 'stock-out' if p.stock == 0 else 'stock' }}">{{ p.display_status }} · 剩餘 {{ p.stock }} 份</span><span class="countdown">{{ p.countdown }}</span><span class="arrow">↗</span></div></div>
 </a>
 {% else %}<div class="empty">目前沒有符合條件的商品，換個條件看看吧！</div>{% endfor %}
 </div>
@@ -19,4 +19,12 @@
 
 {% macro field(field, placeholder='') %}
 <div class="field">{{ field.label }}{% if placeholder %}{{ field(placeholder=placeholder) }}{% else %}{{ field() }}{% endif %}{% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</div>
+{% endmacro %}
+
+{% macro chips(options, current, param, extra={}) %}
+<nav class="chips" aria-label="篩選">{% for key, label in options.items() %}<a href="{{ url_for(request.endpoint, **dict(extra, **({param: key} if key else {}))) }}" {% if key == current %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+{% endmacro %}
+
+{% macro list_search(keyword, placeholder, hidden={}) %}
+<form class="list-search" method="get" role="search"><label class="sr-only" for="list-q">搜尋</label><input id="list-q" name="q" value="{{ keyword }}" placeholder="{{ placeholder }}">{% for k, v in hidden.items() %}{% if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}<button class="button" type="submit">搜尋</button>{% if keyword %}<a class="button-outline" href="{{ url_for(request.endpoint, **hidden) }}">清除</a>{% endif %}</form>
 {% endmacro %}
