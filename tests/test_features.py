@@ -294,3 +294,17 @@ def test_prune_uploads_and_upgrade_commands(app, tmp_path):
     assert result.exit_code == 0 and "已清除 1 張" in result.output
     assert not (folder / f"{orphan}.png").exists() and (folder / "keep-me.txt").exists()
     assert "最新結構" in runner.invoke(args=["upgrade-db"]).output
+
+
+def test_bootstrap_is_idempotent_and_non_interactive(app, monkeypatch):
+    monkeypatch.setenv("DEMO_SHOP_PASSWORD", "shop-password-123")
+    monkeypatch.setenv("ADMIN_EMAIL", "boot-admin@example.com")
+    monkeypatch.setenv("ADMIN_PASSWORD", "boot-admin-password")
+    runner = app.test_cli_runner()
+    for _ in range(2):
+        result = runner.invoke(args=["bootstrap"])
+        assert result.exit_code == 0, result.output
+    with app.app_context():
+        assert db.session.scalar(select(User.id).where(User.email == "boot-admin@example.com"))
+        assert db.session.scalar(select(User.id).where(User.email == "bakery@example.com"))
+        assert len(db.session.scalars(select(User).where(User.role == "admin")).all()) == 2

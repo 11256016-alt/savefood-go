@@ -99,3 +99,23 @@ def register_commands(app):
                     sale_end_datetime=now + timedelta(days=2), stock_updated_at=now))
         db.session.commit()
         click.echo("示範資料已建立；既有帳號不會被覆蓋。請勿作為真實店家資料。")
+
+    @app.cli.command("bootstrap")
+    @click.pass_context
+    def bootstrap(ctx):
+        """Non-interactive first-run setup for cloud hosting; safe to run on every start.
+
+        Reads DEMO_SHOP_PASSWORD, ADMIN_EMAIL and ADMIN_PASSWORD from the environment.
+        """
+        import os
+        ctx.invoke(init_db)
+        shop_password = os.environ.get("DEMO_SHOP_PASSWORD", "")
+        if shop_password:
+            ctx.invoke(seed_demo, password=shop_password)
+        admin_email = os.environ.get("ADMIN_EMAIL", "")
+        admin_password = os.environ.get("ADMIN_PASSWORD", "")
+        if admin_email and admin_password:
+            try:
+                ctx.invoke(create_admin, email=admin_email, password=admin_password)
+            except click.ClickException as exc:
+                click.echo(f"略過管理員：{exc.message}")

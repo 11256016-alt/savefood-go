@@ -1,0 +1,27 @@
+# Render Blueprint：在 Render 選 New > Blueprint 並指向此 GitHub 儲存庫即可部署。
+services:
+  - type: web
+    name: savefood-go
+    runtime: python
+    plan: free
+    pythonVersion: "3.13.5"
+    buildCommand: pip install -r requirements.txt
+    startCommand: flask --app app:create_app bootstrap && gunicorn "app:create_app()" --bind 0.0.0.0:$PORT --workers 1 --threads 4
+    healthCheckPath: /healthz
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        value: sqlite:///savefood.sqlite3
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: DEMO_MODE
+        value: "true"
+      - key: DEMO_SHOP_PASSWORD
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: admin@example.com
+      - key: ADMIN_PASSWORD
+        generateValue: true
