@@ -20,11 +20,3 @@
 {% macro field(field, placeholder='') %}
 <div class="field">{{ field.label }}{% if placeholder %}{{ field(placeholder=placeholder) }}{% else %}{{ field() }}{% endif %}{% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</div>
 {% endmacro %}
-
-{% macro chips(options, current, param, extra={}) %}
-<nav class="chips" aria-label="篩選">{% for key, label in options.items() %}<a href="{{ url_for(request.endpoint, **dict(extra, **({param: key} if key else {}))) }}" {% if key == current %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>
-{% endmacro %}
-
-{% macro list_search(keyword, placeholder, hidden={}) %}
-<form class="list-search" method="get" role="search"><label class="sr-only" for="list-q">搜尋</label><input id="list-q" name="q" value="{{ keyword }}" placeholder="{{ placeholder }}">{% for k, v in hidden.items() %}{% if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}<button class="button" type="submit">搜尋</button>{% if keyword %}<a class="button-outline" href="{{ url_for(request.endpoint, **hidden) }}">清除</a>{% endif %}</form>
-{% endmacro %}

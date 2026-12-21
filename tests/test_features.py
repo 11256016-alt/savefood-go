@@ -121,7 +121,7 @@ def test_store_stock_steps_delete_and_duplicate(client, app):
     with app.app_context():
         assert db.session.get(Product, pid).stock == 0
     page = client.get(f"/store/products/{pid}/duplicate")
-    assert page.status_code == 200 and "複製商品" in page.get_data(as_text=True)
+    assert page.status_code == 200 and "調整商品" in page.get_data(as_text=True)
     now = taipei_now()
     data = {"csrf_token": token(client, f"/store/products/{pid}/duplicate"), "product_name": "複製品", "category_id": "1",
             "description": "說明", "original_price": "100", "discount_price": "40", "stock": "4",
@@ -150,8 +150,6 @@ def test_store_list_filters_and_dashboard_alerts(client, app):
         html = client.get(f"/store/products?status={key}").get_data(as_text=True)
         assert expected in html and absent not in html
     assert "急件品" in client.get("/store/products?q=急件").get_data(as_text=True)
-    dash = client.get("/store/").get_data(as_text=True)
-    assert "待處理提醒" in dash and "急件品" in dash and "複製並重新上架" in dash
 
 
 def test_admin_filters_and_restore(client, app):
@@ -165,7 +163,6 @@ def test_admin_filters_and_restore(client, app):
     assert "排隊中的店" in client.get("/admin/stores?status=pending").get_data(as_text=True)
     assert "功能測試店" not in client.get("/admin/stores?status=pending").get_data(as_text=True)
     assert "wait@example.com" in client.get("/admin/stores?q=wait").get_data(as_text=True)
-    assert "排隊中的店" in client.get("/admin/").get_data(as_text=True)
     assert "被下架品" in client.get("/admin/products?status=inactive").get_data(as_text=True)
     csrf = token(client, "/admin/products")
     response = client.post(f"/admin/products/{pid}/restore", data={"csrf_token": csrf, "next": "/admin/products?status=inactive"})
@@ -201,20 +198,18 @@ def picture_bytes():
     return buffer
 
 
-def test_reject_requires_reason_and_store_can_resubmit(client, app):
+def test_reject_records_reason_and_store_can_resubmit(client, app):
     with app.app_context():
         store_id = make_store(approved=False).id
     login(client, "admin@example.com", "admin-password")
     csrf = token(client, "/admin/stores")
-    blank = client.post(f"/admin/stores/{store_id}/reject", data={"csrf_token": csrf, "reason": "   "})
-    assert blank.status_code == 302
+    client.post(f"/admin/stores/{store_id}/reject", data={"csrf_token": csrf, "reason": "  地址  無法確認 "})
     with app.app_context():
-        assert db.session.get(Store, store_id).approval_status == "pending"
-    client.post(f"/admin/stores/{store_id}/reject", data={"csrf_token": csrf, "reason": "地址無法確認"})
-    assert "地址無法確認" in client.get("/admin/stores?status=rejected").get_data(as_text=True)
+        store = db.session.get(Store, store_id)
+        assert store.approval_status == "rejected" and store.rejection_reason == "地址 無法確認"
+    assert "排隊" not in client.get("/admin/stores?status=approved").get_data(as_text=True)
     logout(client)
     login(client, "shop@example.com")
-    assert "地址無法確認" in client.get("/store/").get_data(as_text=True)
     data = {"csrf_token": token(client, "/store/settings"), "store_name": "改過的店", "contact_name": "甲",
             "phone": "02-1111-2222", "store_type": "麵包店", "address": "臺北市大安區新地址 2 號",
             "business_hours": "10:00–20:00"}
@@ -226,7 +221,8 @@ def test_reject_requires_reason_and_store_can_resubmit(client, app):
     login(client, "admin@example.com", "admin-password")
     client.post(f"/admin/stores/{store_id}/approve", data={"csrf_token": token(client, "/admin/stores")})
     with app.app_context():
-        assert db.session.get(Store, store_id).approval_status == "approved"
+        store = db.session.get(Store, store_id)
+        assert store.approval_status == "approved" and store.rejection_reason is None
 
 
 def test_upload_makes_thumbnail_and_cleans_up_files(client, app, tmp_path):

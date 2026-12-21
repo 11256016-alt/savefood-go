@@ -153,19 +153,3 @@ textarea{min-height:115px;resize:vertical}.filters .button{padding:12px 19px}
   .merchant-card{padding:32px 22px}.merchant-card h1{font-size:26px}.merchant-actions{flex-direction:column}.merchant-actions a{width:100%}
   footer{margin-top:45px}
 }
-
-/* ---- feature additions (same palette and shapes as above) ---- */
-.pill-hot{background:#fbe5d6;color:var(--orange-dark)}
-.filters-more{grid-column:1/-1;display:flex;align-items:end;gap:22px;flex-wrap:wrap;padding-top:4px}.filters-more>div{width:190px}
-.check{display:flex!important;align-items:center;gap:8px;font-weight:700!important;margin:0 0 11px!important}.check input{width:auto}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
-.chips a{padding:7px 14px;border:1px solid #dfe7dd;border-radius:30px;background:#fff;color:var(--green);font-size:12px;font-weight:800}
-.chips a[aria-current=true]{background:var(--ink);border-color:var(--ink);color:#fff}
-.list-search{display:flex;gap:10px;align-items:center;margin:0 0 6px;max-width:560px}.list-search .button{padding:11px 18px;white-space:nowrap}.list-search .button-outline{padding:11px 14px}
-.stepper{display:inline-flex;gap:4px}.stepper form{margin:0}.stepper .button-outline{padding:8px 11px}
-.danger{color:#b74e40;border-color:#f0d6d0}.danger:hover{background:#fbeeea}
-@media(max-width:560px){.filters-more>div{width:100%}.list-search{flex-wrap:wrap}.list-search input{flex:1 1 100%}}
-.reject-form{display:flex;gap:6px;align-items:center}.reject-form input{width:210px;padding:8px 10px;font-size:12px}
-.reject-note{margin:6px 0 0!important;color:#ad5542!important}
-@media(max-width:560px){.reject-form{width:100%}.reject-form input{flex:1;width:auto}}
-@media(max-width:560px){.management-item>form{width:100%;margin:0}.management-item>form .button-outline{width:100%;padding:10px}}

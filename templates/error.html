@@ -1,1 +1,1 @@
-{% extends 'base.html' %}{% block title %}{{ title }}{% endblock %}{% block content %}<div class="wrap page error-page"><span class="kicker">ERROR {{ status }}</span><h1>{{ title }}</h1><p>{{ message }}</p><a class="button" href="{{ url_for('public.index') }}">返回首頁 →</a></div>{% endblock %}
+{% extends 'base.html' %}{% block title %}發生問題{% endblock %}{% block content %}<div class="wrap page error-page"><span class="kicker">OOPS!</span><h1>找不到想要的內容</h1><p>{{ message }}</p><a class="button" href="{{ url_for('public.index') }}">返回首頁 →</a></div>{% endblock %}

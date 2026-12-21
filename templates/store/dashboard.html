@@ -4,12 +4,7 @@
 {% block content %}<div class="wrap page">
   <span class="kicker">STORE DASHBOARD</span><h1>你好，{{ store.store_name }} 👋</h1><p class="page-intro">管理你的好食，讓更多美味被看見。</p>
   {{ store_tabs(store) }}
-  {% if store.approval_status != 'approved' %}<div class="notice"><strong>店家狀態：{{ '待審核' if store.approval_status == 'pending' else '未通過審核' }}</strong><p>{{ '審核通過後即可上架及管理商品。' if store.approval_status == 'pending' else '目前無法上架或管理商品。' }}</p>{% if store.approval_status == 'rejected' %}{% if store.rejection_reason %}<p><strong>拒絕理由：</strong>{{ store.rejection_reason }}</p>{% endif %}<p>請到 <a href="{{ url_for('store.settings') }}"><u>店家設定</u></a> 修正資料，儲存後會自動重新送審。</p>{% endif %}</div>{% endif %}
+  {% if store.approval_status != 'approved' %}<div class="notice"><strong>店家狀態：{{ '待審核' if store.approval_status == 'pending' else '未通過審核' }}</strong><p>{{ '審核通過後即可上架及管理商品。' if store.approval_status == 'pending' else '目前無法上架或管理商品，請聯絡平台管理員。' }}</p></div>{% endif %}
   <div class="stats"><div><span>商品總數</span><strong>{{ counts.total }}</strong></div><div><span>販售中</span><strong>{{ counts.selling }}</strong></div><div><span>已售完</span><strong>{{ counts.sold_out }}</strong></div></div>
-  {% if alerts.urgent or alerts.low or alerts.expired %}<div class="results-heading"><h2>待處理提醒</h2><span>讓好食準時賣完</span></div><div class="management-list">
-    {% for p in alerts.urgent %}<article class="management-item"><div class="management-info"><span class="pill pill-hot">即將截止</span><h3>{{ p.product_name }}</h3><p>{{ p.countdown }} · 剩餘 {{ p.stock }} 份</p></div><div class="management-actions"><a class="button-outline" href="{{ url_for('store.edit', product_id=p.id) }}">調整價格或數量</a></div></article>{% endfor %}
-    {% for p in alerts.low %}<article class="management-item"><div class="management-info"><span class="pill">庫存偏低</span><h3>{{ p.product_name }}</h3><p>只剩 {{ p.stock }} 份，請記得更新庫存</p></div><div class="management-actions"><a class="button-outline" href="{{ url_for('store.edit', product_id=p.id) }}">更新庫存</a></div></article>{% endfor %}
-    {% for p in alerts.expired %}<article class="management-item"><div class="management-info"><span class="pill">已截止</span><h3>{{ p.product_name }}</h3><p>販售時間已過，消費者看不到此商品</p></div><div class="management-actions"><a class="button-outline" href="{{ url_for('store.duplicate', product_id=p.id) }}">複製並重新上架</a></div></article>{% endfor %}
-  </div>{% endif %}
   <div class="quick-actions"><a class="button" href="{{ url_for('store.products') }}">管理商品 →</a>{% if store.approval_status == 'approved' %}<a class="button-outline" href="{{ url_for('store.create') }}">＋ 新增商品</a>{% endif %}</div>
 </div>{% endblock %}

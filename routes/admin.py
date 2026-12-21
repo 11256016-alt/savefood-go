@@ -87,12 +87,8 @@ def review(store_id, decision):
         abort(404)
     store = db.get_or_404(Store, store_id)
     if decision == "reject":
-        reason = " ".join(request.form.get("reason", "").split())[:200]
-        if not reason:
-            flash("拒絕店家申請時，請填寫理由讓店家知道如何修正。", "error")
-            return back_to("admin.stores")
         store.approval_status = "rejected"
-        store.rejection_reason = reason
+        store.rejection_reason = " ".join(request.form.get("reason", "").split())[:200] or None
     else:
         store.approval_status = "approved"
         store.rejection_reason = None

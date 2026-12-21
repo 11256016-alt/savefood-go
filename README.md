@@ -39,16 +39,19 @@
 
 ### 功能總覽
 
-- **消費者**：商品名稱／店家名稱搜尋，依分類、地區、店家類型、最高價格篩選，可只看有庫存；排序支援最新上架、優惠優先、價格由低到高、即將截止。首頁有分類入口、3 小時內即將截止專區與地區搜尋；商品卡片顯示折扣與截止倒數，詳情頁可撥打店家電話並看同店其他商品。
-- **店家**：總覽提醒（即將截止、庫存偏低、已截止）、商品狀態篩選與搜尋、庫存 ±1、一鍵售完、複製並重新上架、刪除商品、修改登入密碼。新增商品預設帶入合理的販售與有效期限。
-- **管理員**：總覽顯示待審核店家並可直接通過／拒絕；店家依狀態、店名／Email／地址搜尋；商品依狀態與關鍵字搜尋；可下架商品，也可解除下架（解除後為店家下架狀態，由店家決定是否重新上架）。
-- **安全與維運**：同一來源對同一 Email 連續 5 次登入失敗鎖定 10 分鐘（記憶體計數，重啟即清空；多行程部署需改用共用儲存）；已登入者不再看到登入／註冊頁；安全回應標頭；`/healthz` 健康檢查；403、404、405、413、500 各有對應說明頁。
+畫面（HTML／CSS）維持原版不變，以下都是後端與網址參數的功能優化：
+
+- **商品列表網址參數**：`/products` 支援 `q`（商品或店家名稱）、`category`、`area`、`type`、`max_price`（最高價格）、`instock=1`（只看有庫存）、`sort=deal|price|ending`（優惠優先／價格由低到高／即將截止）。
+- **店家後台**：`/store/products?status=selling|soldout|expired|inactive&q=` 篩選與搜尋；`POST /store/products/<id>/stock-add|stock-sub|delete`（庫存加減、刪除）；`/store/products/<id>/duplicate` 複製商品並沿用照片；新增商品預設帶入合理的販售與有效期限；被拒絕的店家修改資料並儲存後自動重新送審。
+- **管理員後台**：`/admin/stores?status=&q=`、`/admin/products?status=&q=` 篩選與搜尋；`POST /admin/products/<id>/restore` 解除下架；拒絕店家時可附 `reason`（選填，寫入資料庫）。
+- **帳號安全**：同一來源對同一 Email 連續 5 次登入失敗鎖定 10 分鐘（記憶體計數，重啟即清空；多行程部署需改用共用儲存）；已登入者不再看到登入／註冊頁；`/account/password` 可修改密碼。
+- **圖片**：上傳時同步產生 480 像素寬的 WebP 縮圖給列表使用；換圖或刪除商品時自動清掉不再使用的舊圖；`flask prune-uploads` 可手動清理。
+- **維運**：安全回應標頭、`/healthz` 健康檢查、各種錯誤狀態的對應頁面、`flask upgrade-db` 補欄位、`flask bootstrap` 雲端首次啟動。
 
 ### 用 Tailscale 上線、上傳圖片與資料庫升級
 
 - 上線步驟（含只給自己的裝置看、與公開 Funnel 兩種方案）見 [docs/tailscale.md](docs/tailscale.md)；`serve.py` 用 waitress 只聽 `127.0.0.1`。
 - 商品圖片會同時產生 480 像素寬的 WebP 縮圖供列表使用；換圖或刪除商品時，不再被任何商品使用的舊圖會自動刪除。可手動清理：`flask --app demo:create_demo_app prune-uploads`。
-- 拒絕店家時管理員必須填寫理由，店家登入後會看到；店家修改資料並儲存後自動重新送審。
 - 從第一版升級既有資料庫（補 `stores.rejection_reason` 欄位，可重複執行）：`flask --app demo:create_demo_app upgrade-db`（MySQL 用 `app:create_app`）。
 
 ## 專案結構
