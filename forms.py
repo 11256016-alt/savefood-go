@@ -2,9 +2,10 @@ from decimal import Decimal
 
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileAllowed, FileField
-from wtforms import DateTimeLocalField, DecimalField, IntegerField, PasswordField, SelectField, StringField, SubmitField, TextAreaField
+from wtforms import DateTimeLocalField, DecimalField, FloatField, IntegerField, PasswordField, SelectField, StringField, SubmitField, TextAreaField
 from wtforms.fields.choices import SelectChoice
-from wtforms.validators import DataRequired, Email, EqualTo, InputRequired, Length, NumberRange, StopValidation, ValidationError
+from wtforms.validators import DataRequired, Email, EqualTo, InputRequired, Length, NumberRange, Optional, StopValidation, ValidationError
+from wtforms.widgets import HiddenInput
 
 from models import taipei_now
 
@@ -43,6 +44,9 @@ class PasswordChangeForm(FlaskForm):
     submit = SubmitField("更新密碼")
 
 
+OUTSIDE_TAIWAN = "地圖位置必須在臺灣範圍內。"
+
+
 class StoreSettingsForm(FlaskForm):
     store_name = StringField("店家名稱", validators=[DataRequired(), Length(max=100)])
     contact_name = StringField("聯絡人", validators=[DataRequired(), Length(max=100)])
@@ -50,6 +54,9 @@ class StoreSettingsForm(FlaskForm):
     store_type = SelectField("店家類型", choices=[SelectChoice(x, x) for x in STORE_TYPES], validators=[DataRequired()])
     address = StringField("店家地址", validators=[DataRequired(), Length(max=255)])
     business_hours = StringField("營業時間", validators=[DataRequired(), Length(max=150)])
+    # 由設定頁的小地圖填入；留空代表店家還沒有標示位置。
+    latitude = FloatField("緯度", widget=HiddenInput(), validators=[Optional(), NumberRange(21.7, 26.5, OUTSIDE_TAIWAN)])
+    longitude = FloatField("經度", widget=HiddenInput(), validators=[Optional(), NumberRange(118, 122.3, OUTSIDE_TAIWAN)])
     submit = SubmitField("儲存店家資料")
 
 

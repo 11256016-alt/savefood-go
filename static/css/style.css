@@ -153,3 +153,32 @@ textarea{min-height:115px;resize:vertical}.filters .button{padding:12px 19px}
   .merchant-card{padding:32px 22px}.merchant-card h1{font-size:26px}.merchant-actions{flex-direction:column}.merchant-actions a{width:100%}
   footer{margin-top:45px}
 }
+
+/* 地圖：首頁店家地圖與店家設定的位置標示 */
+.map-panel{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:480px;background:#fff;border:1px solid var(--line);border-radius:15px;overflow:hidden}
+.map-canvas{position:relative;isolation:isolate;min-width:0;height:100%;background:#eef1e6}
+.map-canvas.leaflet-container{font:inherit}
+.map-message{position:absolute;inset:auto 12px 30px;z-index:900;margin:0;padding:8px 12px;border-radius:8px;background:#fffffff0;color:var(--muted);text-align:center;font-size:13px}
+.map-side{display:flex;flex-direction:column;min-width:0;min-height:0;border-left:1px solid var(--line)}
+.map-origin,.map-list a{display:flex;align-items:center;gap:12px;padding:11px 16px;overflow-wrap:anywhere}
+.map-origin{background:#eff3e8}
+.map-origin>div,.map-list a>div{min-width:0}
+.map-list{flex:1;min-height:0;margin:0;padding:0;list-style:none;overflow-y:auto}
+.map-list li+li{border-top:1px solid #f1f0eb}
+.map-list a:hover,.map-list a:focus-visible,.map-list a[aria-current]{background:#fbf3e9}
+.map-side strong,.map-side small{display:block}.map-side strong{font-size:14px;line-height:1.4}.map-side small{color:var(--muted);font-size:12px}
+.map-empty{padding:30px 16px;text-align:center;color:var(--muted)}
+.map-badge{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;background:var(--orange-dark);color:#fff;font-size:12px;font-weight:800;line-height:1}
+.map-badge.origin{background:var(--green)}
+.map-pin .map-badge{border:2px solid #fff;box-shadow:0 3px 9px #293b3155}
+.map-label{padding:3px 9px;border:0;border-radius:7px;background:#fffffff2;color:var(--ink);font-size:12px;font-weight:800;box-shadow:0 3px 9px #293b3133}
+.map-label:before{display:none}
+.map-reset{display:block;padding:7px 8px;border:0;border-radius:2px;background:#fff;color:var(--green);font-size:12px;font-weight:800;line-height:1.2}
+.map-reset:hover{background:#eff4ed}
+.map-canvas .leaflet-control-attribution{font-size:10px}
+.map-popup strong{display:block;margin:7px 0 4px;font-size:15px;line-height:1.4}.map-canvas .map-popup p{margin:0 0 3px;color:#6e7c70;font-size:12px;line-height:1.55}.map-canvas .map-popup .map-popup-count{color:var(--green);font-weight:800}
+.map-popup-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.map-canvas .map-popup-actions a{color:var(--green)}
+.map-canvas .leaflet-popup-content-wrapper{border-radius:12px}.map-canvas .leaflet-popup-content{margin:14px 16px}
+.map-note{margin:10px 0 0;color:var(--muted);font-size:12px}
+.map-picker{height:260px;border:1px solid #e6e9df;border-radius:10px;overflow:hidden}
+@media(max-width:800px){.map-panel{grid-template-columns:minmax(0,1fr);height:auto}.map-panel .map-canvas{height:330px}.map-side{border-left:0;border-top:1px solid var(--line)}.map-list{max-height:292px}}

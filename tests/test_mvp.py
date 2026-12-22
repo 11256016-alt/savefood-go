@@ -181,8 +181,8 @@ def test_demo_seed_can_be_used_to_log_in(client, app):
     result = runner.invoke(args=["seed-demo"], input="password-123\npassword-123\n")
     assert result.exit_code == 0, result.output
     assert login(client, "bakery@example.com").status_code == 302
-    assert "暖心麵包坊" in client.get("/store/").get_data(as_text=True)
-    assert "草莓蛋糕" in client.get("/products").get_data(as_text=True)
+    assert "全聯福利中心 中正華山門市" in client.get("/store/").get_data(as_text=True)
+    assert "濃厚鮮奶布丁" in client.get("/products?q=布丁").get_data(as_text=True)
 
 
 def test_database_constraints(app):

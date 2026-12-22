@@ -8,7 +8,7 @@
     <div><label for="category">食品分類</label><select id="category" name="category"><option value="">全部分類</option>{% for c in categories %}<option value="{{ c.id }}" {% if request.args.get('category') == c.id|string %}selected{% endif %}>{{ c.category_name }}</option>{% endfor %}</select></div>
     <div><label for="area-filter">地區</label><input id="area-filter" name="area" value="{{ request.args.get('area', '') }}" placeholder="縣市或區域"></div>
     <div><label for="type">店家類型</label><select id="type" name="type"><option value="">全部店家</option>{% for t in store_types %}<option value="{{ t }}" {% if request.args.get('type') == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
-    <div><label for="sort">排序</label><select id="sort" name="sort"><option value="">最新上架</option><option value="deal" {% if request.args.get('sort') == 'deal' %}selected{% endif %}>優惠優先</option></select></div>
+    <div><label for="sort">排序</label><select id="sort" name="sort"><option value="">最新上架</option><option value="deal" {% if request.args.get('sort') == 'deal' %}selected{% endif %}>優惠優先</option>{% if origin %}<option value="near" {% if request.args.get('sort') == 'near' %}selected{% endif %}>離{{ origin.short_name }}最近</option>{% endif %}</select></div>
     <button class="button" type="submit">搜尋商品 →</button>
   </form>
   <div class="results-heading"><h2>好食清單</h2><span>共 {{ pagination.total }} 項商品</span></div>

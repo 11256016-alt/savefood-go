@@ -4,8 +4,9 @@ from flask import Flask, render_template, request, url_for
 from flask_wtf.csrf import CSRFProtect
 
 from config import Config
+from geo import ORIGIN
 from images import register_image_helpers
-from models import db
+from models import db, renew_daily_products
 
 
 def create_app(test_config=None):
@@ -33,6 +34,16 @@ def create_app(test_config=None):
         app.register_blueprint(blueprint)
     register_commands(app)
     register_image_helpers(app)
+
+    @app.before_request
+    def renew_simulated_products():
+        # 模擬商品截止後換成下一批，示範站不需要排程也不會變成空的。
+        if request.endpoint not in (None, "static", "healthz"):
+            renew_daily_products()
+
+    @app.context_processor
+    def map_origin():
+        return {"origin": ORIGIN}
 
     @app.context_processor
     def pagination_links():

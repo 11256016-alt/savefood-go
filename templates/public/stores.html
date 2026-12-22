@@ -2,9 +2,9 @@
 {% from '_components.html' import pagination as pages with context %}
 {% block title %}附近店家{% endblock %}
 {% block content %}<div class="wrap page">
-  <span class="kicker">GOOD FOOD NEAR YOU</span><h1>附近店家</h1><p class="page-intro">輸入縣市或區域，發現附近的惜食夥伴。以地址文字比對，不使用定位或計算距離。</p>
+  <span class="kicker">GOOD FOOD NEAR YOU</span><h1>附近店家</h1><p class="page-intro">{% if origin %}以{{ origin.name }}為起點，由近到遠列出惜食夥伴；也可以輸入縣市或區域搜尋。{% else %}輸入縣市或區域，發現附近的惜食夥伴。{% endif %}</p>
   <form class="store-search" method="get"><label class="sr-only" for="store-area">搜尋地區</label><input id="store-area" name="area" value="{{ area }}" placeholder="例如：臺北市、大安區"><button class="button" type="submit">尋找店家 →</button></form>
   <div class="results-heading"><h2>惜食夥伴</h2><span>共 {{ pagination.total }} 間店家</span></div>
-  <div class="store-grid">{% for store in stores %}<a class="store-card" href="{{ url_for('public.store', store_id=store.id) }}"><span class="store-card-icon" aria-hidden="true">⌂</span><div><span class="pill">{{ store.store_type }}</span><h3>{{ store.store_name }}</h3><p>⌾ {{ store_area(store.address) }}</p><p class="store-count">販售中 {{ counts.get(store.id, 0) }} 項商品</p><span class="store-arrow">查看店家 →</span></div></a>{% else %}<div class="empty">目前沒有符合條件的店家，換個地區看看吧！</div>{% endfor %}</div>
+  <div class="store-grid">{% for store in stores %}<a class="store-card" href="{{ url_for('public.store', store_id=store.id) }}"><span class="store-card-icon" aria-hidden="true">⌂</span><div><span class="pill">{{ store.store_type }}</span><h3>{{ store.store_name }}</h3><p>⌾ {{ store_area(store.address) }}{% if store.distance_label %} · {{ store.distance_label }}{% endif %}</p><p class="store-count">販售中 {{ counts.get(store.id, 0) }} 項商品</p><span class="store-arrow">查看店家 →</span></div></a>{% else %}<div class="empty">目前沒有符合條件的店家，換個地區看看吧！</div>{% endfor %}</div>
   {{ pages(pagination) }}
 </div>{% endblock %}

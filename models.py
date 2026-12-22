@@ -2,8 +2,10 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import CheckConstraint
+from sqlalchemy import CheckConstraint, select
 from werkzeug.security import check_password_hash, generate_password_hash
+
+from geo import LONGITUDE_WEIGHT, ORIGIN, distance_from_origin, distance_text, place_url, walking_url
 
 db = SQLAlchemy()
 
@@ -46,6 +48,32 @@ def product_status_conditions(key):
     return []
 
 
+def nearest_first():
+    """ORDER BY clauses: closest to the origin first, stores without a location last."""
+    north = Store.latitude - ORIGIN["latitude"]
+    east = Store.longitude - ORIGIN["longitude"]
+    return Store.latitude.is_(None), north * north + east * east * LONGITUDE_WEIGHT
+
+
+def renew_daily_products(now=None):
+    """Roll simulated products (daily_stock set) over to their next daily batch once the current one ends.
+
+    Products that shops manage themselves have no daily_stock and still expire for good.
+    """
+    now = now or taipei_now()
+    ended = db.session.scalars(select(Product).where(
+        Product.daily_stock.is_not(None), Product.sale_end_datetime <= now)).all()
+    for product in ended:
+        shift = timedelta(days=(now - product.sale_end_datetime) // timedelta(days=1) + 1)
+        product.sale_end_datetime += shift
+        product.expiration_datetime += shift
+        product.stock = product.daily_stock
+        product.stock_updated_at = now
+    if ended:
+        db.session.commit()
+    return len(ended)
+
+
 class User(db.Model):
     __tablename__ = "users"
     id = db.Column(db.Integer, primary_key=True)
@@ -73,6 +101,8 @@ class Store(db.Model):
     store_type = db.Column(db.String(30), nullable=False)
     address = db.Column(db.String(255), nullable=False)
     business_hours = db.Column(db.String(150), nullable=False)
+    latitude = db.Column(db.Numeric(9, 6, asdecimal=False), nullable=True)
+    longitude = db.Column(db.Numeric(9, 6, asdecimal=False), nullable=True)
     approval_status = db.Column(db.String(16), nullable=False, default="pending")
     rejection_reason = db.Column(db.String(200), nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=taipei_now)
@@ -81,6 +111,23 @@ class Store(db.Model):
     __table_args__ = (
         CheckConstraint("approval_status IN ('pending', 'approved', 'rejected')", name="ck_store_approval"),
     )
+
+    @property
+    def distance(self):
+        """Straight-line metres from the origin, or None when the shop has not marked its location."""
+        return distance_from_origin(self.latitude, self.longitude)
+
+    @property
+    def distance_label(self):
+        return f"距{ORIGIN['short_name']} {distance_text(self.distance)}" if self.distance is not None else ""
+
+    @property
+    def place_url(self):
+        return place_url(self.store_name, self.address)
+
+    @property
+    def walking_url(self):
+        return walking_url(self.store_name, self.address)
 
 
 class Category(db.Model):
@@ -104,6 +151,8 @@ class Product(db.Model):
     expiration_datetime = db.Column(db.DateTime, nullable=False)
     sale_end_datetime = db.Column(db.DateTime, nullable=False, index=True)
     status = db.Column(db.String(16), nullable=False, default="active")
+    # 模擬商品每天自動補回的庫存；NULL 表示由店家自行管理，截止後不會自動續期。
+    daily_stock = db.Column(db.Integer, nullable=True)
     stock_updated_at = db.Column(db.DateTime, nullable=False, default=taipei_now)
     created_at = db.Column(db.DateTime, nullable=False, default=taipei_now)
     store = db.relationship("Store", back_populates="products")

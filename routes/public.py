@@ -1,12 +1,13 @@
 import re
 from decimal import Decimal, InvalidOperation
 
-from flask import Blueprint, abort, render_template, request
+from flask import Blueprint, abort, render_template, request, url_for
 from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload
 
 from forms import STORE_TYPES
-from models import Category, Product, Store, db, taipei_now
+from geo import ORIGIN
+from models import Category, Product, Store, db, nearest_first, taipei_now
 
 bp = Blueprint("public", __name__)
 
@@ -22,7 +23,11 @@ def public_products():
             .where(*public_product_conditions()))
 
 
-SORTS = {"": "最新上架", "deal": "優惠優先", "price": "價格由低到高", "ending": "即將截止"}
+SORTS = {"": "最新上架", "deal": "優惠優先", "near": f"離{ORIGIN['short_name']}最近",
+         "price": "價格由低到高", "ending": "即將截止"}
+MAP_STORES = 60
+# 大家習慣的簡稱與店家正式名稱不同時，兩種都找得到。
+STORE_ALIASES = {"7-11": "7-ELEVEN", "711": "7-ELEVEN", "小七": "7-ELEVEN", "統一超商": "7-ELEVEN", "全家便利商店": "全家"}
 
 
 def parse_price(raw):
@@ -39,10 +44,36 @@ def store_area(address):
     return "".join(part for part in match.groups() if part) if match else "地區未能辨識"
 
 
+def in_area(area):
+    """Match an area in the address, treating 台 and 臺 as the same character."""
+    return func.replace(Store.address, "台", "臺").contains(area.replace("台", "臺"), autoescape=True)
+
+
+def selling_counts(stores):
+    """Number of products currently on sale, by store id."""
+    return dict(db.session.execute(
+        select(Product.store_id, func.count(Product.id)).join(Store)
+        .where(*public_product_conditions(), Product.stock > 0, Product.store_id.in_([store.id for store in stores]))
+        .group_by(Product.store_id)
+    ).all())
+
+
+def map_stores():
+    """Approved stores with a marked location, nearest to the origin first, ready for the home page map."""
+    stores = db.session.scalars(
+        select(Store).where(Store.approval_status == "approved", Store.latitude.is_not(None), Store.longitude.is_not(None))
+        .order_by(*nearest_first(), Store.id).limit(MAP_STORES)).all()
+    counts = selling_counts(stores)
+    return [{"name": store.store_name, "type": store.store_type, "address": store.address,
+             "hours": store.business_hours, "distance": store.distance_label, "count": counts.get(store.id, 0),
+             "latitude": store.latitude, "longitude": store.longitude,
+             "url": url_for("public.store", store_id=store.id), "walk": store.walking_url} for store in stores]
+
+
 @bp.get("/")
 def index():
     latest = db.session.scalars(public_products().order_by(Product.created_at.desc(), Product.id.desc()).limit(4)).all()
-    return render_template("public/index.html", latest=latest)
+    return render_template("public/index.html", latest=latest, map_stores=map_stores())
 
 
 @bp.get("/products")
@@ -58,10 +89,11 @@ def products():
     if sort not in SORTS:
         sort = ""
     if keyword:
+        store_name = STORE_ALIASES.get(keyword, keyword)
         query = query.where(Product.product_name.contains(keyword, autoescape=True)
-                            | Store.store_name.contains(keyword, autoescape=True))
+                            | Store.store_name.contains(store_name, autoescape=True))
     if area:
-        query = query.where(Store.address.contains(area, autoescape=True))
+        query = query.where(in_area(area))
     if category_id:
         query = query.where(Product.category_id == category_id)
     if store_type:
@@ -73,6 +105,8 @@ def products():
     sold_last = (Product.stock == 0).asc()
     if sort == "deal":
         query = query.order_by((Product.discount_price / Product.original_price).asc(), Product.id.desc())
+    elif sort == "near":
+        query = query.order_by(*nearest_first(), sold_last, Product.id.desc())
     elif sort == "price":
         query = query.order_by(sold_last, Product.discount_price.asc(), Product.id.desc())
     elif sort == "ending":
@@ -92,16 +126,11 @@ def stores():
     area = request.args.get("area", "").strip()[:100]
     query = select(Store).where(Store.approval_status == "approved")
     if area:
-        query = query.where(Store.address.contains(area, autoescape=True))
-    pagination = db.paginate(query.order_by(Store.created_at.desc(), Store.id.desc()), per_page=8, error_out=False)
-    store_ids = [store.id for store in pagination.items]
-    counts = dict(db.session.execute(
-        select(Product.store_id, func.count(Product.id)).join(Store)
-        .where(*public_product_conditions(), Product.stock > 0, Product.store_id.in_(store_ids))
-        .group_by(Product.store_id)
-    ).all())
+        query = query.where(in_area(area))
+    query = query.order_by(*nearest_first(), Store.created_at.desc(), Store.id.desc())
+    pagination = db.paginate(query, per_page=8, error_out=False)
     return render_template("public/stores.html", stores=pagination.items, pagination=pagination, area=area,
-                           counts=counts, store_area=store_area)
+                           counts=selling_counts(pagination.items), store_area=store_area)
 
 
 @bp.get("/merchant")

@@ -78,6 +78,8 @@ def settings():
     if form.validate_on_submit():
         for name in ("store_name", "contact_name", "phone", "store_type", "address", "business_hours"):
             setattr(store, name, getattr(form, name).data.strip())
+        location = (form.latitude.data, form.longitude.data)
+        store.latitude, store.longitude = (None, None) if None in location else (round(n, 6) for n in location)
         if store.approval_status == "rejected":
             store.approval_status = "pending"
             store.rejection_reason = None
@@ -151,6 +153,8 @@ def product_form(store, product=None, source=None):
             product.image_path = image_path
             if previous_stock != product.stock:
                 product.stock_updated_at = taipei_now()
+                if product.daily_stock is not None and product.stock:
+                    product.daily_stock = product.stock
             db.session.commit()
             if replaced:
                 delete_image_if_unused(replaced)

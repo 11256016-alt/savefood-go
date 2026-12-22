@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-{% if config.get('DEMO_MODE') %}<div class="demo-banner">SQLite 本機示範版｜店家及商品皆為虛擬資料，請勿輸入真實個資。</div>{% endif %}
+{% if config.get('DEMO_MODE') %}<div class="demo-banner">模擬示範版｜店家、商品與售價依公開資料整理，庫存為模擬；本站與各品牌無合作關係，請勿輸入真實個資。</div>{% endif %}
 {% set brand_endpoint = 'admin.index' if g.user and g.user.role == 'admin' else 'store.dashboard' if g.user and g.user.role == 'store' else 'public.index' %}
 <header class="site-header">
   <div class="wrap nav">

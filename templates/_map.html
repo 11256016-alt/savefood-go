@@ -1,0 +1,28 @@
+{# 地圖元件只在有地圖的區塊載入；外部網站變慢時，頁面其他內容仍會先顯示。 #}
+{% macro map_assets() %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script defer src="{{ url_for('static', filename='js/map.js') }}"></script>
+{% endmacro %}
+
+{% macro store_map(origin, stores) %}
+  <section class="section nearby-section" aria-labelledby="map-heading">{{ map_assets() }}<div class="section-heading"><div><span class="kicker">AROUND CAMPUS</span><h2 id="map-heading">{{ origin.short_name }}周邊惜食地圖 <span class="heading-spark">✳</span></h2><p>從{{ origin.name }}出發，看看附近哪些店家有即期好食。</p></div><a class="text-link" href="{{ url_for('public.stores') }}">全部店家 ↗</a></div>
+    <div class="map-panel">
+      <div class="map-canvas" data-store-map role="region" aria-label="{{ origin.short_name }}周邊店家地圖"><p class="map-message">地圖載入中…</p></div>
+      <div class="map-side">
+        <div class="map-origin"><span class="map-badge origin" aria-hidden="true">起</span><div><strong>{{ origin.name }}</strong><small>起點 · {{ origin.address }}</small></div></div>
+        <ol class="map-list">{% for store in stores %}<li><a href="{{ store.url }}" data-map-store><span class="map-badge" aria-hidden="true">{{ loop.index }}</span><div><strong>{{ store.name }}</strong><small>{{ store.distance }} · 販售中 {{ store.count }} 項商品</small></div></a></li>{% else %}<li class="map-empty">目前還沒有標示位置的店家。</li>{% endfor %}</ol>
+      </div>
+    </div>
+    <p class="map-note">點選店家可在地圖上查看位置；距離為直線距離。</p>
+    <script type="application/json" id="map-data">{{ {'origin': origin, 'stores': stores}|tojson }}</script>
+  </section>
+{% endmacro %}
+
+{% macro location_picker(form, origin) %}
+<div class="span-two field">{{ map_assets() }}<label>地圖位置</label>
+  <div class="map-canvas map-picker" data-location-picker data-latitude="{{ origin.latitude }}" data-longitude="{{ origin.longitude }}" data-origin-name="{{ origin.short_name }}" role="region" aria-label="標示店家位置的地圖"><p class="map-message">地圖載入中…</p></div>
+  <p class="map-note" id="location-status">{% if form.latitude.data is none %}尚未標示。{% endif %}點選地圖或拖曳標記即可標示位置，審核通過後會顯示在首頁地圖。</p>
+  {% for error in form.latitude.errors %}<span class="field-error">{{ error }}</span>{% else %}{% for error in form.longitude.errors %}<span class="field-error">{{ error }}</span>{% endfor %}{% endfor %}
+</div>
+{% endmacro %}

@@ -3,12 +3,91 @@ from decimal import Decimal
 
 import click
 from flask.cli import with_appcontext
-from sqlalchemy import select
+from sqlalchemy import inspect, select, text
+from werkzeug.security import generate_password_hash
 
 from images import prune_orphans
 from models import Category, Product, Store, User, db, taipei_now
+from real_data import REAL_STORES, batch_times, describe, discount_price
 
 CATEGORIES = ["麵包烘焙", "便當熟食", "甜點", "飲品", "其他"]
+
+# 第一版之後才加入的欄位，由 upgrade-db 補到既有資料庫。
+ADDED_COLUMNS = (
+    ("stores", "rejection_reason", "VARCHAR(200)"),
+    ("stores", "latitude", "NUMERIC(9, 6)"),
+    ("stores", "longitude", "NUMERIC(9, 6)"),
+    ("products", "daily_stock", "INTEGER"),
+)
+
+# 舊版 seed-demo 建立的虛擬店家；只有店名仍相同（沒有被改過）時才會被換掉。
+VIRTUAL_STORES = {
+    "bakery@example.com": "暖心麵包坊",
+    "bento@example.com": "好食便當",
+    "dessert@example.com": "甜甜時光",
+    "pending@example.com": "待審核示範店",
+}
+VIRTUAL_DESCRIPTION = "此為虛擬展示商品，請勿前往購買。"
+
+
+def require_categories():
+    names = set(db.session.scalars(select(Category.category_name)))
+    if not names.issuperset(CATEGORIES):
+        raise click.ClickException("請先執行 flask --app app:create_app init-db。")
+
+
+def apply_real_store(store, shop):
+    """Fill a store row with real public data and add its simulated near-expiry batch."""
+    for name in ("store_name", "store_type", "address", "phone", "business_hours", "latitude", "longitude"):
+        setattr(store, name, shop[name])
+    store.contact_name = "門市"
+    store.approval_status = "approved" if shop.get("approved", True) else "pending"
+    categories = {c.category_name: c for c in db.session.scalars(select(Category))}
+    now = taipei_now()
+    position = REAL_STORES.index(shop)
+    for rank, (name, category, image, original, label, expires, stock) in enumerate(shop["products"]):
+        sale_end, expiration = batch_times(shop["closes"], expires, now)
+        # 各店第一項商品最新，首頁的四張卡片才會來自離起點最近的四間店。
+        created = now - timedelta(minutes=rank * len(REAL_STORES) + position)
+        db.session.add(Product(
+            store=store, category=categories[category], product_name=name, image_path=image,
+            description=describe(shop["program"], original, label), original_price=Decimal(original),
+            discount_price=discount_price(shop["program"], original), stock=stock, daily_stock=stock,
+            sale_end_datetime=sale_end, expiration_datetime=expiration, stock_updated_at=now, created_at=created))
+
+
+def replace_virtual_stores():
+    """Turn untouched fictional shops into real ones. Returns (password hash, shops replaced, products removed)."""
+    shops = {shop["email"]: shop for shop in REAL_STORES}
+    password_hash, replaced, removed = None, 0, 0
+    for email, virtual_name in VIRTUAL_STORES.items():
+        user = db.session.scalar(select(User).where(User.email == email))
+        if not user or not user.store or user.store.store_name != virtual_name:
+            continue
+        for product in list(user.store.products):
+            if product.description == VIRTUAL_DESCRIPTION:
+                db.session.delete(product)
+                removed += 1
+        apply_real_store(user.store, shops[email])
+        password_hash = password_hash or user.password_hash
+        replaced += 1
+    db.session.commit()
+    return password_hash, replaced, removed
+
+
+def add_real_stores(password_hash):
+    """Create an account, store and products for every real shop that has no account yet."""
+    existing = set(db.session.scalars(select(User.email)))
+    added = 0
+    for shop in REAL_STORES:
+        if shop["email"] in existing:
+            continue
+        store = Store(user=User(email=shop["email"], role="store", password_hash=password_hash))
+        apply_real_store(store, shop)
+        db.session.add(store)
+        added += 1
+    db.session.commit()
+    return added
 
 
 def register_commands(app):
@@ -26,14 +105,15 @@ def register_commands(app):
     @with_appcontext
     def upgrade_db():
         """Add columns introduced after the first release to an existing database."""
-        from sqlalchemy import inspect, text
         db.create_all()
-        columns = {c["name"] for c in inspect(db.engine).get_columns("stores")}
-        if "rejection_reason" not in columns:
-            db.session.execute(text("ALTER TABLE stores ADD COLUMN rejection_reason VARCHAR(200)"))
+        inspector = inspect(db.engine)
+        existing = {table: {c["name"] for c in inspector.get_columns(table)} for table, _, _ in ADDED_COLUMNS}
+        missing = [item for item in ADDED_COLUMNS if item[1] not in existing[item[0]]]
+        for table, column, kind in missing:
+            db.session.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {kind}"))
             db.session.commit()
-            click.echo("已新增 stores.rejection_reason 欄位。")
-        else:
+            click.echo(f"已新增 {table}.{column} 欄位。")
+        if not missing:
             click.echo("資料庫已是最新結構。")
 
     @app.cli.command("prune-uploads")
@@ -63,42 +143,27 @@ def register_commands(app):
         click.echo("管理員帳號已建立。")
 
     @app.cli.command("seed-demo")
-    @click.password_option(prompt="設定所有展示店家的密碼", confirmation_prompt=True)
+    @click.password_option(prompt="設定所有示範店家的密碼", confirmation_prompt=True)
     @with_appcontext
     def seed_demo(password):
+        """Add the real shops around the campus (real_data.py) as demo accounts."""
         if not 10 <= len(password) <= 128:
             raise click.ClickException("密碼長度須為 10 至 128 字元。")
-        categories = {c.category_name: c for c in db.session.scalars(select(Category)).all()}
-        if not all(name in categories for name in CATEGORIES):
-            raise click.ClickException("請先執行 flask --app app:create_app init-db。")
-        examples = [
-            ("bakery@example.com", "暖心麵包坊", "麵包店", "臺北市中正區示範路 10 號", "麵包烘焙",
-             [("奶油可頌", "65", "39", 6), ("菠蘿麵包", "40", "25", 4), ("厚片吐司", "80", "49", 3)], "images/bread.svg"),
-            ("bento@example.com", "好食便當", "便當店", "臺北市大安區示範街 20 號", "便當熟食",
-             [("香煎雞腿便當", "120", "79", 5), ("排骨便當", "110", "69", 2), ("蔬食便當", "100", "60", 0)], "images/meal.svg"),
-            ("dessert@example.com", "甜甜時光", "甜點店", "新北市板橋區示範路 30 號", "甜點",
-             [("草莓蛋糕", "160", "99", 2), ("焦糖布丁", "70", "45", 5), ("起司蛋糕", "130", "79", 3)], "images/dessert.svg"),
-            ("pending@example.com", "待審核示範店", "咖啡廳", "臺北市示範區示範街 1 號", "飲品", [], "images/meal.svg"),
-        ]
-        now = taipei_now()
-        for email, name, kind, address, category, products, image in examples:
-            if db.session.scalar(select(User.id).where(User.email == email)):
-                click.echo(f"略過已存在帳號：{email}")
-                continue
-            user = User(email=email, role="store")
-            user.set_password(password)
-            store = Store(user=user, store_name=name, contact_name="示範聯絡人", phone="02-0000-0000",
-                          store_type=kind, address=address, business_hours="每日 10:00–20:00",
-                          approval_status="approved" if products else "pending")
-            db.session.add(store)
-            for title, original, discount, stock in products:
-                db.session.add(Product(store=store, category=categories[category], product_name=title,
-                    description="此為虛擬展示商品，請勿前往購買。", image_path=image,
-                    original_price=Decimal(original), discount_price=Decimal(discount), stock=stock,
-                    expiration_datetime=now + timedelta(days=3),
-                    sale_end_datetime=now + timedelta(days=2), stock_updated_at=now))
-        db.session.commit()
-        click.echo("示範資料已建立；既有帳號不會被覆蓋。請勿作為真實店家資料。")
+        require_categories()
+        added = add_real_stores(generate_password_hash(password))
+        click.echo(f"已加入 {added} 間真實門市，略過 {len(REAL_STORES) - added} 個已存在的帳號。庫存為模擬，每天自動續期。")
+
+    @app.cli.command("use-real-stores")
+    @with_appcontext
+    def use_real_stores():
+        """Replace the fictional shops of earlier versions, keeping their accounts and passwords."""
+        require_categories()
+        password_hash, replaced, removed = replace_virtual_stores()
+        if not password_hash:
+            raise click.ClickException("找不到舊版的虛擬示範店家；全新資料庫請改用 seed-demo。")
+        added = add_real_stores(password_hash)
+        click.echo(f"已把 {replaced} 間虛擬店家換成真實門市、移除 {removed} 項虛擬商品，並新增 {added} 間真實門市。")
+        click.echo("原有帳號與密碼不變；新增的門市帳號沿用同一組示範密碼。")
 
     @app.cli.command("bootstrap")
     @click.pass_context
@@ -109,8 +174,10 @@ def register_commands(app):
         """
         import os
         ctx.invoke(init_db)
+        ctx.invoke(upgrade_db)
         shop_password = os.environ.get("DEMO_SHOP_PASSWORD", "")
         if shop_password:
+            replace_virtual_stores()
             ctx.invoke(seed_demo, password=shop_password)
         admin_email = os.environ.get("ADMIN_EMAIL", "")
         admin_password = os.environ.get("ADMIN_PASSWORD", "")

@@ -22,6 +22,8 @@ cd C:\Users\user\Desktop\safefood_go
 .\.venv\Scripts\python.exe -m flask --app demo:create_demo_app upgrade-db
 ```
 
+5. 首頁地圖需要連得到 `unpkg.com`（地圖元件）與 `wmts.nlsc.gov.tw`（國土測繪中心底圖）；看網站的裝置要能上網。
+
 ## 1. 啟動網站（保持這個視窗開著）
 
 ```powershell
