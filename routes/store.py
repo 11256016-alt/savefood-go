@@ -4,6 +4,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from sqlalchemy import select
 from wtforms.fields.choices import SelectChoice
 
+from geocode import GeocodeError, locate, parse_address
 from images import delete_image_if_unused, save_image
 from forms import ActionForm, ProductForm, StoreSettingsForm
 from models import Category, Product, db, product_status_conditions, taipei_now
@@ -68,6 +69,35 @@ def products():
                            action=ActionForm(), status=status, keyword=keyword, status_filters=STATUS_FILTERS)
 
 
+@bp.post("/locate")
+@role_required("store")
+def locate_address():
+    """Look up the coordinates of an address for the settings map; CSRF-protected like every other POST."""
+    address = request.form.get("address", "").strip()[:255]
+    if not parse_address(address):
+        return {"status": "incomplete"}
+    try:
+        found = locate(address)
+    except GeocodeError:
+        return {"status": "unavailable"}
+    return {"status": "found", **found} if found else {"status": "missing"}
+
+
+def follow_address(store, old_address, old_latitude, old_longitude):
+    """Move the pin when the address changed but the map did not (saved before the lookup finished, or no JavaScript)."""
+    moved = (store.latitude, store.longitude) != (old_latitude, old_longitude)
+    if moved or store.address == old_address or parse_address(store.address) == parse_address(old_address):
+        return
+    try:
+        found = locate(store.address)
+    except GeocodeError:
+        found = None
+    if found:
+        store.latitude, store.longitude = found["latitude"], found["longitude"]
+    elif store.latitude is not None:
+        flash("地址已變更，但無法自動定位，請確認地圖上的位置是否正確。", "error")
+
+
 @bp.route("/settings", methods=["GET", "POST"])
 @role_required("store")
 def settings():
@@ -76,10 +106,12 @@ def settings():
         abort(403)
     form = StoreSettingsForm(obj=store)
     if form.validate_on_submit():
+        previous = (store.address, store.latitude, store.longitude)
         for name in ("store_name", "contact_name", "phone", "store_type", "address", "business_hours"):
             setattr(store, name, getattr(form, name).data.strip())
         location = (form.latitude.data, form.longitude.data)
         store.latitude, store.longitude = (None, None) if None in location else (round(n, 6) for n in location)
+        follow_address(store, *previous)
         if store.approval_status == "rejected":
             store.approval_status = "pending"
             store.rejection_reason = None

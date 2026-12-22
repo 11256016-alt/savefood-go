@@ -353,6 +353,7 @@ def test_navigation_follows_role_and_store_approval(client, app):
     settings = client.get("/store/settings")
     assert settings.status_code == 200
     assert re.search(r'href="/store/settings"\s+aria-current="page"', nav(settings, "site-nav"))
+    assert "dashboard-tabs" not in settings.get_data(as_text=True)
     assert re.search(r'href="/stores/\d+"\s+aria-current="page"',
                      nav(client.get(f"/stores/{store_id}"), "site-nav"))
     assert client.get("/admin/").status_code == 403

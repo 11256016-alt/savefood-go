@@ -5,7 +5,7 @@
   <span class="kicker">STORE DASHBOARD</span><h1>你好，{{ store.store_name }} 👋</h1><p class="page-intro">管理你的好食，讓更多美味被看見。</p>
   {{ store_tabs(store) }}
   {% if store.approval_status != 'approved' %}<div class="notice"><strong>店家狀態：{{ '待審核' if store.approval_status == 'pending' else '未通過審核' }}</strong><p>{{ '審核通過後即可上架及管理商品。' if store.approval_status == 'pending' else '目前無法上架或管理商品，請聯絡平台管理員。' }}</p></div>{% endif %}
-  {% if store.distance is none %}<div class="notice"><strong>尚未標示地圖位置</strong><p>到「店家設定」在地圖上點選店家位置，首頁的店家地圖就會顯示你的店。</p></div>{% endif %}
+  {% if store.distance is none %}<div class="notice"><strong>尚未標示地圖位置</strong><p>到「店家設定」輸入完整地址並儲存，會自動標示位置，審核通過後首頁的店家地圖就會顯示你的店。</p></div>{% endif %}
   <div class="stats"><div><span>商品總數</span><strong>{{ counts.total }}</strong></div><div><span>販售中</span><strong>{{ counts.selling }}</strong></div><div><span>已售完</span><strong>{{ counts.sold_out }}</strong></div></div>
   <div class="quick-actions"><a class="button" href="{{ url_for('store.products') }}">管理商品 →</a>{% if store.approval_status == 'approved' %}<a class="button-outline" href="{{ url_for('store.create') }}">＋ 新增商品</a>{% endif %}</div>
 </div>{% endblock %}

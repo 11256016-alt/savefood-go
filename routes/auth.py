@@ -5,6 +5,7 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from geocode import GeocodeError, locate
 from forms import LoginForm, PasswordChangeForm, RegisterForm
 from models import Store, User, db
 
@@ -80,6 +81,12 @@ def register():
             user.store = Store(store_name=form.store_name.data.strip(), contact_name=form.contact_name.data.strip(),
                                phone=form.phone.data.strip(), store_type=form.store_type.data,
                                address=form.address.data.strip(), business_hours=form.business_hours.data.strip())
+            try:
+                found = locate(user.store.address)
+            except GeocodeError:
+                found = None  # 定位失敗不影響註冊，之後可在店家設定標示。
+            if found:
+                user.store.latitude, user.store.longitude = found["latitude"], found["longitude"]
             db.session.add(user)
             try:
                 db.session.commit()

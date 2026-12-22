@@ -111,12 +111,13 @@
   }
 
   function locationPicker(box) {
-    const { latitude, longitude } = box.closest("form").elements;
+    const { latitude, longitude, address, csrf_token: csrf } = box.closest("form").elements;
     const status = document.getElementById("location-status");
     const start = L.latLng(Number(box.dataset.latitude), Number(box.dataset.longitude));
     const saved = latitude.value && longitude.value ? L.latLng(Number(latitude.value), Number(longitude.value)) : null;
     const map = createMap(box, L.latLngBounds([saved || start]), saved ? 18 : 17);
     let marker = null;
+    let lookup = 0;
 
     function show(point) {
       if (!marker) {
@@ -125,14 +126,46 @@
       }
       marker.setLatLng(point);
     }
-    function place(point) {
+    function place(point, note) {
+      lookup += 1; // 手動標示後，還在路上的地址查詢結果就不再採用。
       show(point);
       latitude.value = point.lat.toFixed(6);
       longitude.value = point.lng.toFixed(6);
-      status.textContent = `已標示新位置，距${box.dataset.originName}約 ${Math.round(start.distanceTo(point))} 公尺，按「儲存店家資料」後生效。`;
+      status.textContent = `${note || "已標示新位置"}，距${box.dataset.originName}約 ${Math.round(start.distanceTo(point))} 公尺，按「儲存店家資料」後生效。`;
+    }
+    const FAILED = {
+      incomplete: "請輸入完整地址（含縣市、路名與門牌號碼）才能自動定位，也可以直接點選地圖標示。",
+      missing: "地圖資料中找不到這個門牌，請直接點選地圖標示位置。",
+      unavailable: "自動定位暫時無法使用，請稍後再試，或直接點選地圖標示位置。",
+    };
+    // 地址輸入完成（離開欄位）才查一次；定位服務不允許邊打字邊查。
+    async function locate() {
+      const text = address.value.trim();
+      if (!text) return;
+      const current = lookup += 1;
+      status.textContent = "正在依地址定位…";
+      let result;
+      try {
+        const response = await fetch(box.dataset.locateUrl, {
+          method: "POST", headers: { "X-CSRFToken": csrf.value }, body: new URLSearchParams({ address: text }),
+        });
+        result = await response.json();
+      } catch {
+        result = { status: "unavailable" };
+      }
+      if (current !== lookup) return;
+      if (result.status !== "found") {
+        status.textContent = FAILED[result.status] || FAILED.unavailable;
+        return;
+      }
+      const point = L.latLng(result.latitude, result.longitude);
+      place(point, result.exact ? "已依地址自動標示位置" : "已依主門牌標示約略位置，可拖曳標記微調");
+      map.setView(point, 18);
     }
     map.on("click", (event) => place(event.latlng.wrap()));
+    address.addEventListener("change", locate);
     if (saved) show(saved);
+    else locate();
   }
 
   const boxes = document.querySelectorAll("[data-store-map], [data-location-picker]");

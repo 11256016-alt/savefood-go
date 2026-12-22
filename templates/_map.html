@@ -21,8 +21,8 @@
 
 {% macro location_picker(form, origin) %}
 <div class="span-two field">{{ map_assets() }}<label>地圖位置</label>
-  <div class="map-canvas map-picker" data-location-picker data-latitude="{{ origin.latitude }}" data-longitude="{{ origin.longitude }}" data-origin-name="{{ origin.short_name }}" role="region" aria-label="標示店家位置的地圖"><p class="map-message">地圖載入中…</p></div>
-  <p class="map-note" id="location-status">{% if form.latitude.data is none %}尚未標示。{% endif %}點選地圖或拖曳標記即可標示位置，審核通過後會顯示在首頁地圖。</p>
+  <div class="map-canvas map-picker" data-location-picker data-latitude="{{ origin.latitude }}" data-longitude="{{ origin.longitude }}" data-origin-name="{{ origin.short_name }}" data-locate-url="{{ url_for('store.locate_address') }}" role="region" aria-label="標示店家位置的地圖"><p class="map-message">地圖載入中…</p></div>
+  <p class="map-note" id="location-status" aria-live="polite">{% if form.latitude.data is none %}尚未標示。{% endif %}輸入完整地址（含縣市、門牌號碼）會自動標示位置，也可以點選地圖或拖曳標記微調，審核通過後會顯示在首頁地圖。</p>
   {% for error in form.latitude.errors %}<span class="field-error">{{ error }}</span>{% else %}{% for error in form.longitude.errors %}<span class="field-error">{{ error }}</span>{% endfor %}{% endfor %}
 </div>
 {% endmacro %}
