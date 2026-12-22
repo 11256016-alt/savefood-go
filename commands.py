@@ -2,6 +2,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import click
+from flask import current_app
 from flask.cli import with_appcontext
 from sqlalchemy import inspect, select, text
 from werkzeug.security import generate_password_hash
@@ -11,6 +12,13 @@ from models import Category, Product, Store, User, db, taipei_now
 from real_data import REAL_STORES, batch_times, describe, discount_price
 
 CATEGORIES = ["麵包烘焙", "便當熟食", "甜點", "飲品", "其他"]
+
+# 示範站（DEMO_MODE）啟動時自動建立的管理員。這裡只放隨機長密碼的雜湊，密碼本身不進版本庫。
+DEMO_ADMIN_EMAIL = "admin@example.com"
+DEMO_ADMIN_PASSWORD_HASH = (
+    "scrypt:32768:8:1$T9cNE5w6kVqboqEP$e6b85742a809cbf8eb673ac495520a890466"
+    "ed3ad6243b0ff9b3c3c49c273da76c6df09f827ee6a75aa2ed2f4e071d33d7d68cc6fbf05c0bdc8543b32e85ba53"
+)
 
 # 第一版之後才加入的欄位，由 upgrade-db 補到既有資料庫。
 ADDED_COLUMNS = (
@@ -179,6 +187,10 @@ def register_commands(app):
         if shop_password:
             replace_virtual_stores()
             ctx.invoke(seed_demo, password=shop_password)
+        if current_app.config.get("DEMO_MODE") and not db.session.scalar(select(User.id).where(User.email == DEMO_ADMIN_EMAIL)):
+            db.session.add(User(email=DEMO_ADMIN_EMAIL, role="admin", password_hash=DEMO_ADMIN_PASSWORD_HASH))
+            db.session.commit()
+            click.echo("示範站管理員帳號已建立。")
         admin_email = os.environ.get("ADMIN_EMAIL", "")
         admin_password = os.environ.get("ADMIN_PASSWORD", "")
         if admin_email and admin_password:

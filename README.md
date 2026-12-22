@@ -48,7 +48,7 @@
 - **管理員後台**：`/admin/stores?status=&q=`、`/admin/products?status=&q=` 篩選與搜尋；`POST /admin/products/<id>/restore` 解除下架；拒絕店家時可附 `reason`（選填，寫入資料庫）。
 - **帳號安全**：同一來源對同一 Email 連續 5 次登入失敗鎖定 10 分鐘（記憶體計數，重啟即清空；多行程部署需改用共用儲存）；已登入者不再看到登入／註冊頁；`/account/password` 可修改密碼。
 - **圖片**：上傳時同步產生 480 像素寬的 WebP 縮圖給列表使用；換圖或刪除商品時自動清掉不再使用的舊圖；`flask prune-uploads` 可手動清理。
-- **維運**：安全回應標頭、`/healthz` 健康檢查、各種錯誤狀態的對應頁面、`flask upgrade-db` 補欄位、`flask bootstrap` 雲端首次啟動。
+- **維運**：安全回應標頭、`/healthz` 健康檢查、各種錯誤狀態的對應頁面、`flask upgrade-db` 補欄位、`flask bootstrap` 雲端首次啟動；`DEMO_MODE=true` 時會自動建立管理員 `admin@example.com`（程式只存密碼雜湊；自行部署請用 `create-admin` 或 `ADMIN_EMAIL`／`ADMIN_PASSWORD` 另建管理員，並更換 `commands.py` 的雜湊）。
 
 ### 用 Tailscale 上線、上傳圖片與資料庫升級
 

@@ -1,6 +1,7 @@
 from datetime import timedelta
 from decimal import Decimal
 
+import pytest
 from sqlalchemy import select
 
 from models import Category, Product, Store, User, db, taipei_now, time_left_text
@@ -297,3 +298,17 @@ def test_bootstrap_is_idempotent_and_non_interactive(app, monkeypatch):
         assert db.session.scalar(select(User.id).where(User.email == "boot-admin@example.com"))
         assert db.session.scalar(select(User.id).where(User.email == "bakery@example.com"))
         assert len(db.session.scalars(select(User).where(User.role == "admin")).all()) == 2
+
+
+@pytest.mark.parametrize("demo_mode", [True, False])
+def test_bootstrap_creates_the_demo_admin_only_on_demo_sites(app, monkeypatch, demo_mode):
+    for name in ("DEMO_SHOP_PASSWORD", "ADMIN_EMAIL", "ADMIN_PASSWORD"):
+        monkeypatch.delenv(name, raising=False)
+    app.config["DEMO_MODE"] = demo_mode
+    with app.app_context():
+        db.session.delete(db.session.scalar(select(User)))
+        db.session.commit()
+    for _ in range(2):
+        assert app.test_cli_runner().invoke(args=["bootstrap"]).exit_code == 0
+    with app.app_context():
+        assert db.session.scalars(select(User.role)).all() == (["admin"] if demo_mode else [])
