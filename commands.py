@@ -5,7 +5,7 @@ import click
 from flask import current_app
 from flask.cli import with_appcontext
 from sqlalchemy import inspect, select, text
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from images import prune_orphans
 from models import Category, Product, Store, User, db, taipei_now
@@ -19,6 +19,26 @@ DEMO_ADMIN_PASSWORD_HASH = (
     "scrypt:32768:8:1$T9cNE5w6kVqboqEP$e6b85742a809cbf8eb673ac495520a890466"
     "ed3ad6243b0ff9b3c3c49c273da76c6df09f827ee6a75aa2ed2f4e071d33d7d68cc6fbf05c0bdc8543b32e85ba53"
 )
+
+# 示範站的四個主要店家帳號，同樣只放密碼雜湊；其餘門市沿用 DEMO_SHOP_PASSWORD。
+DEMO_STORE_PASSWORD_HASHES = {
+    "bakery@example.com": (
+        "scrypt:32768:8:1$O7v3z8m5YyUFEYtC$cb7df7f86de1b6c389fd3091a317f80d1d91"
+        "a28827483ee0808ad517bea3aaead2e9bfc6d416b29a1cd819967d4010b68df43d2aec702daac89b1ef83d1f3836"
+    ),
+    "bento@example.com": (
+        "scrypt:32768:8:1$2eAkZBp7LUgVzRbM$bd17dd80bba24bbfdca81c090019162d5129"
+        "c3ecd0c1fd8f2aca7d73a8c702c72703a568de4a71f23b4dbf9b7cbbd48f25c88917e71fe23e75eb5708d47fda94"
+    ),
+    "dessert@example.com": (
+        "scrypt:32768:8:1$zJCUd0ULStbcSEyS$54fe332c6a987c1319e87e3bde77b61f9f95"
+        "fd699838921304a8a543332f1586f7346b6dd0311bd27f7535c0cc0db218534ee27b5cbf8127e8aa968a6e56e53e"
+    ),
+    "pending@example.com": (
+        "scrypt:32768:8:1$ahJQgZAr7iaCnYks$027cda649d9645a0c9511cff6767fae8ceb9"
+        "bb0ae11872979d25b3e8e77234ba772364af676ebb4ae5dc7c046430ed96593ff14ea75e65c987070e4d5c77f1f8"
+    ),
+}
 
 # 第一版之後才加入的欄位，由 upgrade-db 補到既有資料庫。
 ADDED_COLUMNS = (
@@ -96,6 +116,18 @@ def add_real_stores(password_hash):
         added += 1
     db.session.commit()
     return added
+
+
+def apply_demo_store_passwords(shop_password):
+    """Give the main demo shops their fixed passwords, unless the shop has changed its own."""
+    changed = 0
+    for email, password_hash in DEMO_STORE_PASSWORD_HASHES.items():
+        user = db.session.scalar(select(User).where(User.email == email))
+        if user and user.password_hash != password_hash and check_password_hash(user.password_hash, shop_password):
+            user.password_hash = password_hash
+            changed += 1
+    db.session.commit()
+    return changed
 
 
 def register_commands(app):
@@ -187,6 +219,8 @@ def register_commands(app):
         if shop_password:
             replace_virtual_stores()
             ctx.invoke(seed_demo, password=shop_password)
+            if current_app.config.get("DEMO_MODE"):
+                click.echo(f"已設定 {apply_demo_store_passwords(shop_password)} 個示範店家帳號的密碼。")
         if current_app.config.get("DEMO_MODE") and not db.session.scalar(select(User.id).where(User.email == DEMO_ADMIN_EMAIL)):
             db.session.add(User(email=DEMO_ADMIN_EMAIL, role="admin", password_hash=DEMO_ADMIN_PASSWORD_HASH))
             db.session.commit()

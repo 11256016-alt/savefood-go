@@ -312,3 +312,21 @@ def test_bootstrap_creates_the_demo_admin_only_on_demo_sites(app, monkeypatch, d
         assert app.test_cli_runner().invoke(args=["bootstrap"]).exit_code == 0
     with app.app_context():
         assert db.session.scalars(select(User.role)).all() == (["admin"] if demo_mode else [])
+
+
+@pytest.mark.parametrize("demo_mode", [True, False])
+def test_bootstrap_sets_fixed_demo_shop_passwords_but_keeps_changed_ones(app, monkeypatch, demo_mode):
+    from commands import DEMO_STORE_PASSWORD_HASHES
+    monkeypatch.setenv("DEMO_SHOP_PASSWORD", "shop-password-123")
+    app.config["DEMO_MODE"] = demo_mode
+    find = lambda email: db.session.scalar(select(User).where(User.email == email))
+    assert app.test_cli_runner().invoke(args=["bootstrap"]).exit_code == 0
+    with app.app_context():
+        for email, password_hash in DEMO_STORE_PASSWORD_HASHES.items():
+            assert (find(email).password_hash == password_hash) is demo_mode
+        assert find("family-fubang@example.com").check_password("shop-password-123")
+        find("bento@example.com").set_password("changed-by-shop-1")
+        db.session.commit()
+    assert app.test_cli_runner().invoke(args=["bootstrap"]).exit_code == 0
+    with app.app_context():
+        assert find("bento@example.com").check_password("changed-by-shop-1")
